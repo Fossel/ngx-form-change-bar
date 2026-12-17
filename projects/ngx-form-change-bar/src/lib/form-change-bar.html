@@ -4,48 +4,146 @@
 </div>
 
 <section class="fcb-bar" [attr.aria-label]="text().regionLabel" [attr.aria-busy]="saving() || null">
-  <div class="fcb-bar__message">
-    @if (messageTpl(); as tpl) {
-      <ng-container *ngTemplateOutlet="tpl.template; context: context()" />
-    } @else {
-      <span class="fcb-bar__indicator" aria-hidden="true"></span>
-      <span class="fcb-bar__text">{{ message() }}</span>
-    }
-    @if (showInvalidHint()) {
-      <span class="fcb-bar__hint">{{ text().invalid }}</span>
-    }
-  </div>
+  @if (showChangeList() && expanded() && hasChanges()) {
+    <ul class="fcb-bar__list" [id]="ids.list">
+      @for (change of changeList(); track change.path) {
+        <li class="fcb-bar__item">
+          <span class="fcb-bar__item-label">{{ change.label }}</span>
+          <span class="fcb-bar__item-diff">
+            <s class="fcb-bar__item-before">{{ format(change.before, change.path) }}</s>
+            <span aria-hidden="true"> → </span>
+            <span class="fcb-bar__item-after">{{ format(change.after, change.path) }}</span>
+          </span>
+          <button
+            type="button"
+            class="fcb-button fcb-button--ghost fcb-bar__item-reset"
+            (click)="resetField(change.path)"
+          >
+            <span class="fcb-sr-only">{{ change.label }}: </span>{{ text().resetItem }}
+          </button>
+        </li>
+      }
+    </ul>
+  }
 
-  <ng-content />
-
-  <div class="fcb-bar__actions">
-    @if (actionsTpl(); as tpl) {
-      <ng-container *ngTemplateOutlet="tpl.template; context: context()" />
-    } @else {
-      @if (showDiscard()) {
+  <div class="fcb-bar__row">
+    <div class="fcb-bar__message">
+      @if (messageTpl(); as tpl) {
+        <ng-container *ngTemplateOutlet="tpl.template; context: context()" />
+      } @else if (hasChanges() && showChangeList() && form()) {
         <button
           type="button"
-          class="fcb-button fcb-button--secondary"
-          [attr.aria-disabled]="saving() || null"
-          (click)="discardChanges()"
+          class="fcb-button fcb-button--ghost fcb-bar__toggle"
+          [attr.aria-expanded]="expanded()"
+          [attr.aria-controls]="ids.list"
+          (click)="toggleList()"
         >
-          {{ text().discard }}
+          <span class="fcb-bar__indicator" aria-hidden="true"></span>
+          <span class="fcb-bar__text">{{ message() }}</span>
+          <span class="fcb-bar__chevron" aria-hidden="true">{{ expanded() ? '▾' : '▴' }}</span>
+        </button>
+      } @else if (hasChanges() || saving()) {
+        <span class="fcb-bar__indicator" aria-hidden="true"></span>
+        <span class="fcb-bar__text">{{ message() }}</span>
+      } @else {
+        <span class="fcb-bar__text fcb-bar__status">{{ status() }}</span>
+      }
+      @if (showInvalidHint()) {
+        <span class="fcb-bar__hint">{{ text().invalid }}</span>
+      }
+    </div>
+
+    <ng-content />
+
+    <div class="fcb-bar__actions">
+      @if (history() && form()) {
+        <button
+          type="button"
+          class="fcb-button fcb-button--ghost fcb-button--icon"
+          [attr.aria-label]="text().undo"
+          [attr.title]="text().undo + (historyShortcuts() ? ' (Ctrl+Z)' : '')"
+          [attr.aria-disabled]="!canUndo() || saving() || null"
+          [attr.aria-keyshortcuts]="historyShortcuts() ? 'Control+Z Meta+Z' : null"
+          (click)="undo()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-4" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="fcb-button fcb-button--ghost fcb-button--icon"
+          [attr.aria-label]="text().redo"
+          [attr.title]="text().redo + (historyShortcuts() ? ' (Ctrl+Shift+Z)' : '')"
+          [attr.aria-disabled]="!canRedo() || saving() || null"
+          [attr.aria-keyshortcuts]="historyShortcuts() ? 'Control+Shift+Z Meta+Shift+Z' : null"
+          (click)="redo()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="m16 4 5 5-5 5M21 9H10a6 6 0 0 0 0 12h4" />
+          </svg>
         </button>
       }
-      <button
-        type="button"
-        class="fcb-button fcb-button--primary"
-        [attr.aria-disabled]="saving() || null"
-        [attr.aria-keyshortcuts]="saveShortcut() ? 'Control+S Meta+S' : null"
-        (click)="saveChanges()"
-      >
-        @if (saving()) {
-          <span class="fcb-spinner" aria-hidden="true"></span>
-          {{ text().saving }}
+      @if (hasChanges() || saving()) {
+        @if (actionsTpl(); as tpl) {
+          <ng-container *ngTemplateOutlet="tpl.template; context: context()" />
         } @else {
-          {{ text().save }}
+          @if (showDiscard()) {
+            <button
+              type="button"
+              class="fcb-button fcb-button--secondary"
+              [attr.aria-disabled]="saving() || null"
+              (click)="discardChanges()"
+            >
+              {{ text().discard }}
+            </button>
+          }
+          <button
+            type="button"
+            class="fcb-button fcb-button--primary"
+            [attr.aria-disabled]="saving() || null"
+            [attr.aria-keyshortcuts]="saveShortcut() ? 'Control+S Meta+S' : null"
+            (click)="saveChanges()"
+          >
+            @if (saving()) {
+              <span class="fcb-spinner" aria-hidden="true"></span>
+              {{ text().saving }}
+            } @else {
+              {{ text().save }}
+            }
+          </button>
         }
-      </button>
-    }
+      }
+    </div>
   </div>
 </section>
+
+<dialog
+  #dialog
+  class="fcb-dialog"
+  [attr.aria-labelledby]="ids.dialogTitle"
+  (cancel)="onDialogCancel()"
+>
+  <h2 class="fcb-dialog__title" [id]="ids.dialogTitle">{{ text().leaveTitle }}</h2>
+  <p class="fcb-dialog__text">{{ text().leaveText }}</p>
+  <ul class="fcb-dialog__list">
+    @for (change of changeList(); track change.path) {
+      <li>{{ change.label }}: {{ format(change.after, change.path) }}</li>
+    }
+  </ul>
+  <div class="fcb-dialog__actions">
+    <button
+      type="button"
+      class="fcb-dialog__button fcb-dialog__button--primary"
+      (click)="onLeaveChoice('stay')"
+    >
+      {{ text().stay }}
+    </button>
+    <button type="button" class="fcb-dialog__button" (click)="onLeaveChoice('save')">
+      {{ text().saveAndLeave }}
+    </button>
+    <button type="button" class="fcb-dialog__button" (click)="onLeaveChoice('leave')">
+      {{ text().leave }}
+    </button>
+  </div>
+</dialog>

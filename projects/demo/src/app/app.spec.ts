@@ -1,23 +1,22 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { routes } from './app.routes';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
+      providers: [provideRouter(routes)],
     }).compileComponents();
   });
 
-  it('renders the heading', async () => {
+  it('renders the navigation', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Form change bar');
-  });
-
-  it('contains two change bars', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    expect(fixture.nativeElement.querySelectorAll('fcb-form-change-bar').length).toBe(2);
+    const links = Array.from(fixture.nativeElement.querySelectorAll('nav a')).map((a) =>
+      (a as HTMLElement).textContent?.trim(),
+    );
+    expect(links).toEqual(['Products', 'Orders']);
   });
 });

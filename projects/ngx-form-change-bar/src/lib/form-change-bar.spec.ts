@@ -48,7 +48,8 @@ describe('FormChangeBar', () => {
 
   const barHost = () => el.querySelector('fcb-form-change-bar') as HTMLElement;
   const status = () => el.querySelector('[role="status"]')?.textContent?.trim();
-  const buttons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.fcb-button'));
+  const discardButton = () => el.querySelector<HTMLButtonElement>('.fcb-button--secondary')!;
+  const saveButton = () => el.querySelector<HTMLButtonElement>('.fcb-button--primary')!;
   const userEdit = async (name: keyof Host['form']['controls'], value: string) => {
     const control = host.form.controls[name] as FormControl<string>;
     // Like DefaultValueAccessor: mark dirty first, then set the value.
@@ -80,7 +81,7 @@ describe('FormChangeBar', () => {
     expect(barHost().dataset['state']).toBe('open');
     expect(host.bar().count()).toBe(2);
     expect(host.bar().changedPaths()).toEqual(['name', 'city']);
-    expect(status()).toBe('2 unsaved changes');
+    expect(status()).toBe('2 changes');
   });
 
   it('closes when a value is typed back to its original', async () => {
@@ -102,12 +103,14 @@ describe('FormChangeBar', () => {
 
   it('discards changes and resets to the baseline', async () => {
     await userEdit('name', 'Grace');
-    buttons()[0].click();
+    discardButton().click();
     await fixture.whenStable();
     expect(host.form.controls.name.value).toBe('Ada');
     expect(host.form.pristine).toBe(true);
     expect(host.discarded?.baseline).toEqual({ name: 'Ada', city: 'Hamburg', tags: ['a'] });
-    expect(barHost().dataset['state']).toBe('closed');
+    expect(host.bar().hasChanges()).toBe(false);
+    // The bar stays for a moment so the user can still undo.
+    expect(status()).toBe('Discarded. Changed your mind? Just undo.');
   });
 
   it('respects preventDefault on discard', async () => {
@@ -119,7 +122,7 @@ describe('FormChangeBar', () => {
 
   it('emits save and adopts the value after complete()', async () => {
     await userEdit('city', 'Berlin');
-    const save = buttons()[1];
+    const save = saveButton();
     expect(save.textContent?.trim()).toBe('Store');
     save.click();
     expect(host.saved?.value).toEqual({ name: 'Ada', city: 'Berlin', tags: ['a'] });
@@ -145,9 +148,10 @@ describe('FormChangeBar', () => {
     await userEdit('name', 'Grace');
     host.saving.set(true);
     await fixture.whenStable();
-    expect(buttons().every((b) => b.getAttribute('aria-disabled') === 'true')).toBe(true);
+    expect(discardButton().getAttribute('aria-disabled')).toBe('true');
+    expect(saveButton().getAttribute('aria-disabled')).toBe('true');
     expect(el.querySelector('.fcb-bar')?.getAttribute('aria-busy')).toBe('true');
-    buttons()[1].click();
+    saveButton().click();
     expect(host.saved).toBeUndefined();
   });
 
@@ -213,8 +217,8 @@ describe('FormChangeBar', () => {
 
   it('returns focus to the form after discarding', async () => {
     await userEdit('name', 'Grace');
-    buttons()[0].focus();
-    buttons()[0].click();
+    discardButton().focus();
+    discardButton().click();
     await fixture.whenStable();
     expect(document.activeElement).toBe(el.querySelector('form'));
   });
@@ -239,6 +243,6 @@ describe('FormChangeBar (manual mode)', () => {
     await fixture.whenStable();
     expect(bar.dataset['state']).toBe('open');
     expect(bar.dataset['position']).toBe('inline');
-    expect(bar.textContent).toContain('3 unsaved changes');
+    expect(bar.textContent).toContain('3 changes');
   });
 });

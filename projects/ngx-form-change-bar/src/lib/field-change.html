@@ -1,0 +1,16 @@
+@if (changed()) {
+  @if (customTpl(); as tpl) {
+    <ng-container *ngTemplateOutlet="tpl.template; context: context()" />
+  } @else if (added()) {
+    <span class="fcb-field-change__added">{{ labels().addedValue }}</span>
+  } @else {
+    <button
+      type="button"
+      class="fcb-field-change__reset"
+      [attr.title]="buttonText()"
+      (click)="reset()"
+    >
+      <span class="fcb-field-change__sr-only">{{ fieldName() }}: </span>{{ buttonText() }}
+    </button>
+  }
+}

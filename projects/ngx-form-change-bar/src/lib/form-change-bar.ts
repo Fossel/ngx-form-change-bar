@@ -6,20 +6,24 @@ import {
   Component,
   computed,
   contentChild,
+  DestroyRef,
   effect,
   ElementRef,
   inject,
   Injector,
   input,
   isDevMode,
+  numberAttribute,
   output,
   signal,
   untracked,
+  viewChild,
   ViewEncapsulation,
 } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 import {
   FORM_CHANGE_BAR_CONFIG,
+  FormChangeBarFormatter,
   FormChangeBarLabels,
   FormChangeBarPosition,
 } from './form-change-bar.config';
@@ -28,7 +32,16 @@ import {
   FormChangeBarContext,
   FormChangeBarMessage,
 } from './form-change-bar.templates';
-import { ChangePath, cloneValue, diffPaths, isEqualValue } from './form-diff';
+import { ChangePath, cloneValue, diffPaths, isEqualValue, valueAt } from './form-diff';
+
+/** One entry of `changeList()`: what changed, from what to what. */
+export interface FormChange {
+  path: ChangePath;
+  /** Human readable field name (from `fieldLabels`, falls back to the path). */
+  label: string;
+  before: unknown;
+  after: unknown;
+}
 
 /** Emitted when "Save" is clicked. */
 export interface FormChangeBarSaveEvent<T = unknown> {
@@ -37,6 +50,8 @@ export interface FormChangeBarSaveEvent<T = unknown> {
   form: AbstractControl | null;
   /** Changed paths relative to the baseline. */
   paths: readonly ChangePath[];
+  /** All changes with before/after – e.g. for a PATCH request or an audit log. */
+  changes: readonly FormChange[];
   /** Call after a successful save: the current value becomes the new baseline. */
   complete: () => void;
 }
@@ -49,6 +64,11 @@ export interface FormChangeBarDiscardEvent<T = unknown> {
   /** Prevents the automatic `form.reset(baseline)`, e.g. to rebuild FormArrays yourself. */
   preventDefault: () => void;
 }
+
+/** Choice in the leave dialog. */
+export type FormChangeBarLeaveChoice = 'stay' | 'save' | 'leave';
+
+let nextId = 0;
 
 /**
  * A bar that appears while a form has unsaved changes.
@@ -93,8 +113,17 @@ export class FormChangeBar {
   readonly position = input<FormChangeBarPosition>(this.config.position);
   /** Override individual texts; the rest comes from the configuration. */
   readonly labels = input<Partial<FormChangeBarLabels>>({});
+  /** Human readable names per control path, used in the change list and the leave dialog. */
+  readonly fieldLabels = input<Record<string, string>>({});
+  /** Formats values for the change list, the leave dialog and field changes. */
+  readonly formatValue = input<FormChangeBarFormatter>(this.config.formatValue);
   readonly showCount = input(this.config.showCount, { transform: booleanAttribute });
   readonly showDiscard = input(this.config.showDiscard, { transform: booleanAttribute });
+  readonly showChangeList = input(this.config.showChangeList, { transform: booleanAttribute });
+  readonly history = input(this.config.history, { transform: booleanAttribute });
+  readonly historyShortcuts = input(this.config.historyShortcuts, { transform: booleanAttribute });
+  readonly historyMergeTime = input(this.config.historyMergeTime, { transform: numberAttribute });
+  readonly statusDuration = input(this.config.statusDuration, { transform: numberAttribute });
   readonly blockSaveWhenInvalid = input(this.config.blockSaveWhenInvalid, {
     transform: booleanAttribute,
   });
@@ -118,12 +147,28 @@ export class FormChangeBar {
 
   protected readonly messageTpl = contentChild(FormChangeBarMessage);
   protected readonly actionsTpl = contentChild(FormChangeBarActions);
+  private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
+
+  protected readonly ids = {
+    list: `fcb-list-${nextId}`,
+    dialogTitle: `fcb-dialog-title-${nextId++}`,
+  };
 
   private readonly baseline = signal<unknown>(null);
   private readonly current = signal<unknown>(null);
   private readonly pristine = signal(true);
   protected readonly invalid = signal(false);
   protected readonly showInvalidHint = signal(false);
+  protected readonly expanded = signal(false);
+  /** Short status such as "Saved" – keeps the bar visible for `statusDuration`. */
+  protected readonly status = signal<string | null>(null);
+  private statusTimer?: ReturnType<typeof setTimeout>;
+
+  private readonly past = signal<unknown[]>([]);
+  private readonly future = signal<unknown[]>([]);
+  private applyingHistory = false;
+  private lastEdit = { path: '', time: 0 };
+  private pendingLeave: ((ok: boolean) => void) | null = null;
 
   /** Paths of the changed values (empty in manual mode). */
   readonly changedPaths = computed<readonly ChangePath[]>(() =>
@@ -135,9 +180,24 @@ export class FormChangeBar {
   );
   /** `true` while there are unsaved changes. */
   readonly hasChanges = computed(() => this.count() > 0);
-  protected readonly visible = computed(() => this.hasChanges() || this.saving());
+  /** All changes with label, before and after – e.g. for a PATCH request. */
+  readonly changeList = computed<readonly FormChange[]>(() =>
+    this.changedPaths().map((path) => ({
+      path,
+      label: this.labelFor(path),
+      before: valueAt(this.baseline(), path),
+      after: valueAt(this.current(), path),
+    })),
+  );
+  readonly canUndo = computed(() => this.history() && this.past().length > 0);
+  readonly canRedo = computed(() => this.history() && this.future().length > 0);
 
-  protected readonly text = computed<FormChangeBarLabels>(() => ({
+  protected readonly visible = computed(
+    () => this.hasChanges() || this.saving() || this.status() !== null,
+  );
+
+  /** Resolved texts (configuration merged with the `labels` input). */
+  readonly text = computed<FormChangeBarLabels>(() => ({
     ...this.config.labels,
     ...this.labels(),
   }));
@@ -147,6 +207,9 @@ export class FormChangeBar {
   protected readonly announcement = computed(() => {
     if (!this.visible()) {
       return '';
+    }
+    if (!this.hasChanges() && this.status()) {
+      return this.status() ?? '';
     }
     return this.showInvalidHint() ? `${this.message()}. ${this.text().invalid}` : this.message();
   });
@@ -171,6 +234,8 @@ export class FormChangeBar {
       }
       untracked(() => {
         this.baseline.set(cloneValue(this.read(form)));
+        this.past.set([]);
+        this.future.set([]);
         this.sync(form);
       });
       const sub = form.events.subscribe(() => this.sync(form));
@@ -183,48 +248,134 @@ export class FormChangeBar {
         untracked(() => this.showInvalidHint.set(false));
       }
     });
+
+    // Collapse the change list when there is nothing left to show.
+    effect(() => {
+      if (!this.hasChanges()) {
+        untracked(() => this.expanded.set(false));
+      }
+    });
+
+    // "Save and continue": saving ended without complete() → stay on the page.
+    let wasSaving = false;
+    effect(() => {
+      const saving = this.saving();
+      if (wasSaving && !saving && this.pendingLeave && untracked(() => this.hasChanges())) {
+        this.resolveLeave(false);
+      }
+      wasSaving = saving;
+    });
+
+    inject(DestroyRef).onDestroy(() => clearTimeout(this.statusTimer));
   }
 
   // ------------------------------------------------------------ Public API
 
+  /** Baseline value at a control path such as `name`, `address.city` or `skills.0`. */
+  baselineAt(path: ChangePath): unknown {
+    return valueAt(this.baseline(), path);
+  }
+
+  /** Current value at a control path. */
+  currentAt(path: ChangePath): unknown {
+    return valueAt(this.current(), path);
+  }
+
+  /** `true` if the value at `path` (or anything below it) differs from the baseline. */
+  isChanged(path: ChangePath): boolean {
+    return this.changedPaths().some((p) => p === path || p.startsWith(`${path}.`));
+  }
+
+  /** Display text of a value, using `formatValue`. */
+  format(value: unknown, path: ChangePath): string {
+    return this.formatValue()(value, path, this.text());
+  }
+
+  /** Human readable name of a path (from `fieldLabels`). */
+  labelFor(path: ChangePath): string {
+    const labels = this.fieldLabels();
+    if (labels[path]) {
+      return labels[path];
+    }
+    const [head, ...rest] = path.split('.');
+    return labels[head] ? [labels[head], ...rest].join(' ') : path;
+  }
+
+  /**
+   * Resets a single control to its baseline value. Returns `false` if that is not
+   * possible (unknown path, or a FormArray whose length changed).
+   */
+  resetField(path: ChangePath): boolean {
+    const form = this.form();
+    const control = form?.get(path);
+    if (!form || !control || this.saving()) {
+      return false;
+    }
+    this.lastEdit = { path: '', time: 0 };
+    try {
+      control.setValue(cloneValue(this.baselineAt(path)) as never);
+    } catch {
+      if (isDevMode()) {
+        console.warn(
+          `[fcb-form-change-bar] Could not reset "${path}". FormArrays whose length ` +
+            'changed have to be rebuilt manually.',
+        );
+      }
+      return false;
+    }
+    this.lastEdit = { path: '', time: 0 };
+    if (!this.hasChanges()) {
+      this.withoutHistory(() => form.markAsPristine());
+      this.sync(form);
+    }
+    return true;
+  }
+
   /**
    * Adopt the current value as the new baseline (e.g. after a successful save).
-   * Marks the form as `pristine`.
+   * Marks the form as `pristine` and clears the history.
    */
   markAsSaved(): void {
     const form = this.form();
     const hadFocus = this.containsFocus();
     if (form) {
       this.baseline.set(cloneValue(this.read(form)));
+      this.past.set([]);
+      this.future.set([]);
       form.markAsPristine();
       this.sync(form);
     }
+    this.expanded.set(false);
+    this.showStatus(this.text().saved);
+    this.resolveLeave(true);
     if (hadFocus) {
       this.restoreFocus();
     }
   }
 
-  /** Triggers "Save", just like clicking the button. */
-  saveChanges(): void {
+  /** Triggers "Save", just like clicking the button. Returns `false` if saving was blocked. */
+  saveChanges(): boolean {
     if (this.saving()) {
-      return;
+      return false;
     }
     const form = this.form();
     if (form && this.blockSaveWhenInvalid() && form.invalid) {
       form.markAllAsTouched();
       this.showInvalidHint.set(true);
-      return;
+      return false;
     }
     this.showInvalidHint.set(false);
     this.save.emit({
       value: form ? this.read(form) : null,
       form,
       paths: this.changedPaths(),
+      changes: this.changeList(),
       complete: () => this.markAsSaved(),
     });
+    return true;
   }
 
-  /** Triggers "Discard": resets the form to the baseline. */
+  /** Triggers "Discard": resets the form to the baseline (undoable with history). */
   discardChanges(): void {
     if (this.saving()) {
       return;
@@ -233,10 +384,11 @@ export class FormChangeBar {
     const hadFocus = this.containsFocus();
     let prevented = false;
     const baseline = cloneValue(this.baseline());
+    const before = form ? cloneValue(this.read(form)) : null;
     this.discard.emit({ baseline, form, preventDefault: () => (prevented = true) });
     if (form && !prevented) {
       const original = this.baseline();
-      form.reset(baseline);
+      this.withoutHistory(() => form.reset(baseline));
       if (!isEqualValue(this.read(form), original)) {
         // reset() neither adds nor removes FormArray entries. Instead of silently
         // adopting the wrong value as the baseline, keep the bar open.
@@ -253,26 +405,124 @@ export class FormChangeBar {
       }
     }
     if (form) {
-      this.sync(form);
+      this.withoutHistory(() => this.sync(form));
     }
+    const discarded = !!form && !this.hasChanges();
+    if (discarded && this.history() && !isEqualValue(before, this.current())) {
+      this.past.update((past) => [...past, before]);
+      this.future.set([]);
+    }
+    this.lastEdit = { path: '', time: 0 };
     this.showInvalidHint.set(false);
+    this.expanded.set(false);
+    if (discarded || !form) {
+      this.showStatus(this.history() && form ? this.text().discarded : this.text().discardedNoUndo);
+    }
     if (hadFocus && !this.hasChanges()) {
       this.restoreFocus();
     }
   }
 
+  /** Goes one step back in the history. */
+  undo(): void {
+    const form = this.form();
+    const past = this.past();
+    if (!form || !past.length || this.saving()) {
+      return;
+    }
+    const now = cloneValue(this.current());
+    if (this.apply(form, past[past.length - 1])) {
+      this.past.set(past.slice(0, -1));
+      this.future.update((future) => [...future, now]);
+    }
+  }
+
+  /** Goes one step forward in the history. */
+  redo(): void {
+    const form = this.form();
+    const future = this.future();
+    if (!form || !future.length || this.saving()) {
+      return;
+    }
+    const now = cloneValue(this.current());
+    if (this.apply(form, future[future.length - 1])) {
+      this.future.set(future.slice(0, -1));
+      this.past.update((past) => [...past, now]);
+    }
+  }
+
+  /** Opens or closes the change list. */
+  toggleList(): void {
+    if (this.hasChanges()) {
+      this.expanded.update((open) => !open);
+    }
+  }
+
+  /**
+   * Asks the user before leaving with unsaved changes. Resolves `true` when it is
+   * fine to leave (no changes, "Leave", or "Save and continue" after `complete()`).
+   * Use it in a `canDeactivate` guard, see `unsavedChangesGuard`.
+   */
+  confirmLeave(): Promise<boolean> {
+    if (!this.hasChanges()) {
+      return Promise.resolve(true);
+    }
+    const dialog = this.dialog()?.nativeElement;
+    if (!dialog || typeof dialog.showModal !== 'function') {
+      return Promise.resolve(window.confirm(this.text().leaveTitle));
+    }
+    this.resolveLeave(false);
+    return new Promise<boolean>((resolve) => {
+      this.pendingLeave = resolve;
+      dialog.showModal();
+    });
+  }
+
   // ------------------------------------------------------------- Internals
 
+  protected onLeaveChoice(choice: FormChangeBarLeaveChoice): void {
+    this.dialog()?.nativeElement.close();
+    if (choice === 'stay') {
+      this.resolveLeave(false);
+    } else if (choice === 'leave') {
+      const form = this.form();
+      if (form) {
+        this.withoutHistory(() => {
+          form.reset(cloneValue(this.baseline()));
+          this.sync(form);
+        });
+      }
+      this.past.set([]);
+      this.future.set([]);
+      this.resolveLeave(true);
+    } else if (!this.saveChanges()) {
+      this.resolveLeave(false);
+    }
+    // For "save" the promise resolves once complete() is called.
+  }
+
+  protected onDialogCancel(): void {
+    this.resolveLeave(false);
+  }
+
   protected onKeydown(event: KeyboardEvent): void {
-    if (
-      this.saveShortcut() &&
-      this.hasChanges() &&
-      (event.ctrlKey || event.metaKey) &&
-      !event.altKey &&
-      event.key.toLowerCase() === 's'
-    ) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || this.dialog()?.nativeElement.open) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (this.saveShortcut() && this.hasChanges() && key === 's') {
       event.preventDefault();
       this.saveChanges();
+    } else if (this.historyShortcuts() && key === 'z' && !event.shiftKey && this.canUndo()) {
+      event.preventDefault();
+      this.undo();
+    } else if (
+      this.historyShortcuts() &&
+      ((key === 'z' && event.shiftKey) || key === 'y') &&
+      this.canRedo()
+    ) {
+      event.preventDefault();
+      this.redo();
     }
   }
 
@@ -290,15 +540,99 @@ export class FormChangeBar {
 
   private sync(form: AbstractControl): void {
     const value = this.read(form);
-    // A pristine form has no changes by definition. If it is filled
-    // programmatically (patchValue after an HTTP load, reset(data)), that
-    // value becomes the new baseline.
+    const previous = this.current();
     if (form.pristine) {
+      // A pristine form has no changes by definition. If it is filled
+      // programmatically (patchValue after an HTTP load, reset(data)), that
+      // value becomes the new baseline – and the old history no longer applies.
+      if (!this.applyingHistory && !isEqualValue(value, this.baseline())) {
+        this.past.set([]);
+        this.future.set([]);
+      }
       this.baseline.set(cloneValue(value));
+    } else if (!this.applyingHistory) {
+      this.record(previous, value);
     }
     this.current.set(value);
     this.pristine.set(form.pristine);
     this.invalid.set(form.invalid);
+  }
+
+  /** Adds a history step for a user edit; quick edits of the same field are merged. */
+  private record(previous: unknown, value: unknown): void {
+    if (!this.history() || isEqualValue(previous, value)) {
+      return;
+    }
+    this.clearStatus();
+    const paths = diffPaths(previous, value);
+    const path = paths.length === 1 ? paths[0] : '';
+    const now = Date.now();
+    const merge =
+      path !== '' &&
+      path === this.lastEdit.path &&
+      now - this.lastEdit.time < this.historyMergeTime() &&
+      this.past().length > 0;
+    if (!merge) {
+      this.past.update((past) => [...past, cloneValue(previous)]);
+    }
+    this.future.set([]);
+    this.lastEdit = { path, time: now };
+  }
+
+  private apply(form: AbstractControl, value: unknown): boolean {
+    let ok = true;
+    this.withoutHistory(() => {
+      try {
+        form.markAsDirty();
+        form.setValue(cloneValue(value) as never);
+      } catch {
+        ok = false;
+        if (isDevMode()) {
+          console.warn(
+            '[fcb-form-change-bar] Undo/redo failed, probably because the length of a ' +
+              'FormArray changed.',
+          );
+        }
+      }
+      if (ok && isEqualValue(this.read(form), this.baseline())) {
+        form.markAsPristine();
+      }
+      this.sync(form);
+    });
+    this.lastEdit = { path: '', time: 0 };
+    this.clearStatus();
+    return ok;
+  }
+
+  private withoutHistory(fn: () => void): void {
+    const previous = this.applyingHistory;
+    this.applyingHistory = true;
+    try {
+      fn();
+    } finally {
+      this.applyingHistory = previous;
+    }
+  }
+
+  private showStatus(text: string): void {
+    clearTimeout(this.statusTimer);
+    if (this.statusDuration() <= 0) {
+      this.status.set(null);
+      return;
+    }
+    this.status.set(text);
+    this.statusTimer = setTimeout(() => this.status.set(null), this.statusDuration());
+  }
+
+  private clearStatus(): void {
+    clearTimeout(this.statusTimer);
+    this.status.set(null);
+  }
+
+  private resolveLeave(ok: boolean): void {
+    const resolve = this.pendingLeave;
+    this.pendingLeave = null;
+    resolve?.(ok);
   }
 
   private containsFocus(): boolean {
@@ -309,7 +643,7 @@ export class FormChangeBar {
   private restoreFocus(): void {
     afterNextRender(
       () => {
-        if (this.visible()) {
+        if (this.containsFocus()) {
           return;
         }
         const target = this.resolveFocusTarget();
@@ -336,4 +670,23 @@ export class FormChangeBar {
     }
     return host.closest('form');
   }
+}
+
+/** A component that exposes its change bar, for `unsavedChangesGuard`. */
+export interface HasFormChangeBar {
+  formChangeBar(): FormChangeBar | undefined;
+}
+
+/**
+ * `canDeactivate` guard that shows the leave dialog of the component's change bar.
+ * No dependency on `@angular/router` – it matches the `CanDeactivateFn` signature.
+ *
+ * ```ts
+ * { path: 'product', component: ProductEditor, canDeactivate: [unsavedChangesGuard] }
+ * ```
+ */
+export function unsavedChangesGuard(
+  component: HasFormChangeBar | null,
+): Promise<boolean> | boolean {
+  return component?.formChangeBar()?.confirmLeave() ?? true;
 }

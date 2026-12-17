@@ -1,0 +1,178 @@
+<main class="edit">
+  <section class="show" aria-label="Preview">
+    <h2>{{ preview().name || 'Untitled' }}</h2>
+    <p>{{ preview().price }} €{{ preview().visible ? '' : ', hidden in the shop' }}</p>
+    <svg
+      viewBox="0 0 400 360"
+      role="img"
+      [attr.aria-label]="'Mug with ' + preview().glaze + ' glaze'"
+      [style.opacity]="preview().visible ? 1 : 0.4"
+    >
+      <ellipse cx="190" cy="322" rx="150" ry="16" fill="#d59c12" />
+      <path
+        d="M286 122c74-14 92 34 78 78-13 42-50 62-94 60l6-32c30 0 48-12 54-34 8-28-8-46-48-38z"
+        fill="#b98b63"
+      />
+      <path
+        d="M286 122c74-14 92 34 78 78-5 16-13 28-24 37l-26-23c8-5 13-12 16-20 8-28-8-46-48-38z"
+        [attr.fill]="glazes[preview().glaze]"
+      />
+      <path
+        d="M76 66h224c2 92-4 178-28 246-4 10-12 12-22 12H126c-10 0-18-2-22-12C80 244 74 158 76 66z"
+        fill="#d9ab80"
+      />
+      <path
+        d="M76 66h224c1 66-1 128-12 183-14 10-24-8-40 0s-18 22-36 14-20-20-40-12-22 18-40 8-22-12-38-6C78 198 75 134 76 66z"
+        [attr.fill]="glazes[preview().glaze]"
+      />
+      <path
+        d="M252 66h48c2 92-4 178-28 246-4 10-12 12-22 12h-24c20-70 28-160 26-258z"
+        fill="#000"
+        opacity=".15"
+      />
+      <path
+        d="M102 100c0 46 3 88 9 124"
+        stroke="#fff"
+        stroke-width="11"
+        stroke-linecap="round"
+        fill="none"
+        opacity=".4"
+      />
+      <ellipse cx="188" cy="66" rx="112" ry="22" fill="#f3dfc4" />
+      <ellipse cx="188" cy="69" rx="99" ry="16" fill="#51301d" />
+    </svg>
+  </section>
+
+  <form [formGroup]="form" autocomplete="off" novalidate>
+    <h1>Edit product</h1>
+    <p class="lead">Change something. Changed fields are highlighted, the bar below keeps count.</p>
+
+    <div class="f" [fcbChangedField]="bar" path="name">
+      <div class="top">
+        <label for="name">Name</label>
+        <fcb-field-change [bar]="bar" path="name" />
+      </div>
+      <input type="text" id="name" formControlName="name" />
+    </div>
+
+    <div class="two">
+      <div class="f" [fcbChangedField]="bar" path="price">
+        <div class="top">
+          <label for="price">Price in €</label>
+          <fcb-field-change [bar]="bar" path="price" />
+        </div>
+        <input type="text" inputmode="decimal" id="price" formControlName="price" />
+      </div>
+      <div class="f" [fcbChangedField]="bar" path="stock">
+        <div class="top">
+          <label for="stock">Stock</label>
+          <fcb-field-change [bar]="bar" path="stock" />
+        </div>
+        <input type="text" inputmode="numeric" id="stock" formControlName="stock" />
+      </div>
+    </div>
+
+    <div
+      class="f"
+      [fcbChangedField]="bar"
+      path="glaze"
+      role="radiogroup"
+      aria-labelledby="glaze-label"
+    >
+      <div class="top">
+        <span id="glaze-label">Glaze</span>
+        <fcb-field-change [bar]="bar" path="glaze" />
+      </div>
+      <div class="swatches">
+        @for (glaze of glazeNames; track glaze) {
+          <label>
+            <input type="radio" formControlName="glaze" [value]="glaze" />
+            <i [style.background]="glazes[glaze]" aria-hidden="true"></i>
+            {{ glaze }}
+          </label>
+        }
+      </div>
+    </div>
+
+    <div class="f" [fcbChangedField]="bar" path="shipping">
+      <div class="top">
+        <label for="shipping">Shipping</label>
+        <fcb-field-change [bar]="bar" path="shipping" />
+      </div>
+      <select id="shipping" formControlName="shipping">
+        @for (option of shippingOptions; track option) {
+          <option [value]="option">{{ option }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="f" [fcbChangedField]="bar" path="description">
+      <div class="top">
+        <label for="description">Description</label>
+        <fcb-field-change [bar]="bar" path="description" [showValue]="false" />
+      </div>
+      <textarea id="description" rows="3" formControlName="description"></textarea>
+    </div>
+
+    <div class="f" [fcbChangedField]="bar" path="visible">
+      <div class="top">
+        <label class="check">
+          <input type="checkbox" formControlName="visible" />
+          Visible in the shop
+        </label>
+        <fcb-field-change [bar]="bar" path="visible" />
+      </div>
+    </div>
+
+    <fcb-form-change-bar
+      #bar="fcbFormChangeBar"
+      [class]="'look-' + look()"
+      [form]="form"
+      [fieldLabels]="fieldLabels"
+      [formatValue]="formatValue"
+      [saving]="saving()"
+      (save)="onSave($event)"
+    />
+  </form>
+</main>
+
+<section class="dev">
+  <div class="looks" role="group" aria-labelledby="looks-title">
+    <h2 id="looks-title">Look of the bar</h2>
+    @for (option of looks; track option.id) {
+      <button
+        type="button"
+        [attr.aria-pressed]="look() === option.id"
+        (click)="look.set(option.id)"
+      >
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  <div>
+    <h2>How you would use it</h2>
+    <p>Everything shown here is configured through inputs and CSS custom properties.</p>
+    <pre><code>&lt;div [fcbChangedField]="bar" path="price"&gt;
+  &lt;label for="price"&gt;Price&lt;/label&gt;
+  &lt;fcb-field-change [bar]="bar" path="price" /&gt;
+  &lt;input id="price" formControlName="price" /&gt;
+&lt;/div&gt;
+
+&lt;fcb-form-change-bar #bar="fcbFormChangeBar"
+  [form]="form"
+  [fieldLabels]="{{ '{' }} price: 'Price' {{ '}' }}"
+  (save)="save($event)" /&gt;
+
+// Route
+canDeactivate: [unsavedChangesGuard]</code></pre>
+  </div>
+
+  <div>
+    <h2>What you get back</h2>
+    <p>Live from the form above. Fits straight into a PATCH request or a change log.</p>
+    <pre><code>bar.changeList()
+
+{{ output() | json }}</code></pre>
+  </div>
+</section>

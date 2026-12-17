@@ -75,6 +75,19 @@ export function diffPaths(baseline: unknown, current: unknown, prefix = ''): Cha
   return paths;
 }
 
+/** Reads a value by dot path (`address.city`, `skills.0`). Empty path returns `value` itself. */
+export function valueAt(value: unknown, path: ChangePath): unknown {
+  if (!path) {
+    return value;
+  }
+  return path.split('.').reduce<unknown>((acc, key) => {
+    if (acc !== null && typeof acc === 'object') {
+      return (acc as Record<string, unknown>)[key];
+    }
+    return undefined;
+  }, value);
+}
+
 /** Deep copy for form values (structuredClone, with fallback). */
 export function cloneValue<T>(value: T): T {
   try {
