@@ -158,6 +158,44 @@ describe('FormChangeBar', () => {
     expect(host.bar().changedPaths()).toEqual(['tags.1']);
   });
 
+  it('lässt die Leiste offen und warnt, wenn reset() ein FormArray nicht wiederherstellen kann', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    host.form.markAsDirty();
+    host.form.controls.tags.push(new FormControl('b', { nonNullable: true }));
+    host.bar().discardChanges();
+    await fixture.whenStable();
+    expect(host.form.controls.tags.length).toBe(2);
+    expect(host.bar().hasChanges()).toBe(true);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('stellt FormArrays per preventDefault und eigenem Neuaufbau wieder her', async () => {
+    host.bar().discard.subscribe((event) => {
+      event.preventDefault();
+      const baseline = event.baseline as { tags: string[] };
+      const tags = host.form.controls.tags;
+      tags.clear();
+      baseline.tags.forEach((tag) => tags.push(new FormControl(tag, { nonNullable: true })));
+      host.form.reset(event.baseline as never);
+    });
+
+    host.form.markAsDirty();
+    host.form.controls.tags.push(new FormControl('b', { nonNullable: true }));
+    host.bar().discardChanges();
+    await fixture.whenStable();
+    expect(host.form.controls.tags.value).toEqual(['a']);
+    expect(host.bar().hasChanges()).toBe(false);
+
+    host.form.markAsDirty();
+    host.form.controls.tags.removeAt(0);
+    expect(host.bar().count()).toBe(1);
+    host.bar().discardChanges();
+    await fixture.whenStable();
+    expect(host.form.controls.tags.value).toEqual(['a']);
+    expect(host.bar().hasChanges()).toBe(false);
+  });
+
   it('speichert per Strg+S, wenn aktiviert', async () => {
     await userEdit('name', 'Grace');
     const event = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true });

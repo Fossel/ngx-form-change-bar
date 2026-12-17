@@ -11,6 +11,7 @@ import {
   inject,
   Injector,
   input,
+  isDevMode,
   output,
   signal,
   untracked,
@@ -27,7 +28,7 @@ import {
   FormChangeBarContext,
   FormChangeBarMessage,
 } from './form-change-bar.templates';
-import { ChangePath, cloneValue, diffPaths } from './form-diff';
+import { ChangePath, cloneValue, diffPaths, isEqualValue } from './form-diff';
 
 /** Wird beim Klick auf „Speichern“ ausgelöst. */
 export interface FormChangeBarSaveEvent<T = unknown> {
@@ -234,13 +235,28 @@ export class FormChangeBar {
     const baseline = cloneValue(this.baseline());
     this.discard.emit({ baseline, form, preventDefault: () => (prevented = true) });
     if (form && !prevented) {
+      const original = this.baseline();
       form.reset(baseline);
+      if (!isEqualValue(this.read(form), original)) {
+        // reset() fügt keine FormArray-Einträge hinzu und entfernt keine. Statt den
+        // falschen Wert still als Ausgangswert zu übernehmen, bleibt die Leiste offen.
+        this.baseline.set(original);
+        form.markAsDirty();
+        if (isDevMode()) {
+          console.warn(
+            '[fcb-form-change-bar] Das Formular konnte nicht vollständig zurückgesetzt werden ' +
+              '(vermutlich hat sich die Länge eines FormArrays geändert). Im (discard)-Event ' +
+              'preventDefault() aufrufen, die FormArrays passend zu event.baseline neu aufbauen ' +
+              'und dann form.reset(event.baseline) aufrufen.',
+          );
+        }
+      }
     }
     if (form) {
       this.sync(form);
     }
     this.showInvalidHint.set(false);
-    if (hadFocus) {
+    if (hadFocus && !this.hasChanges()) {
       this.restoreFocus();
     }
   }

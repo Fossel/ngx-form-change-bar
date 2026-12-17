@@ -3,6 +3,7 @@ import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } fr
 import {
   FormChangeBar,
   FormChangeBarActions,
+  FormChangeBarDiscardEvent,
   FormChangeBarLabels,
   FormChangeBarMessage,
   FormChangeBarPosition,
@@ -90,6 +91,19 @@ export class App {
       bio: 'Erfinderin des ersten Compilers.',
       skills: ['Angular', 'TypeScript', 'CSS'],
     });
+  }
+
+  /**
+   * `reset()` kann FormArray-Einträge weder anlegen noch entfernen. Deshalb das
+   * Array passend zum Ausgangswert neu aufbauen und dann zurücksetzen.
+   */
+  protected onDiscard(event: FormChangeBarDiscardEvent): void {
+    event.preventDefault();
+    const baseline = event.baseline as ReturnType<typeof this.profile.getRawValue>;
+    const skills = this.profile.controls.skills;
+    skills.clear();
+    baseline.skills.forEach((skill) => skills.push(new FormControl(skill, { nonNullable: true })));
+    this.profile.reset(baseline);
   }
 
   protected onSave(event: FormChangeBarSaveEvent): void {

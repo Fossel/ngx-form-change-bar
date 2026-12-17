@@ -90,7 +90,7 @@ export class Profile {
 | Output | Event | Beschreibung |
 | --- | --- | --- |
 | `save` | `{ value, form, paths, complete() }` | Klick auf „Speichern“ (oder Tastenkürzel). |
-| `discard` | `{ baseline, form, preventDefault() }` | Vor dem Zurücksetzen. `preventDefault()` verhindert `form.reset(baseline)`, z. B. um FormArrays selbst neu aufzubauen. |
+| `discard` | `{ baseline, form, preventDefault() }` | Vor dem Zurücksetzen. `preventDefault()` verhindert `form.reset(baseline)`. **Wichtig bei FormArrays:** `reset()` legt keine Einträge an und entfernt keine – dann Array passend zu `baseline` neu aufbauen und selbst `form.reset(baseline)` aufrufen (siehe `onDiscard` in der Demo). Gelingt das Zurücksetzen nicht, bleibt die Leiste offen und es gibt eine Warnung in der Konsole. |
 
 ### Öffentliche API (`#bar="fcbFormChangeBar"`)
 
