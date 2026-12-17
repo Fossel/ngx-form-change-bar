@@ -1,0 +1,25 @@
+{
+  "name": "ngx-form-change-bar",
+  "version": "0.0.1",
+  "peerDependencies": {
+    "@angular/common": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/public-api.ts"
+  },
+  "description": "Angular-Leiste für ungespeicherte Formularänderungen – konfigurierbar, stylebar, ohne Abhängigkeiten.",
+  "license": "MIT",
+  "keywords": [
+    "angular",
+    "forms",
+    "unsaved-changes",
+    "save-bar"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Fossel/ngx-form-change-bar.git"
+  }
+}

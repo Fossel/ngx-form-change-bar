@@ -1,0 +1,242 @@
+/*
+ * Form Change Bar – Styles
+ *
+ * Anpassen über CSS Custom Properties (auf :root, einem Eltern-Element oder
+ * direkt auf <fcb-form-change-bar>). Alle Selektoren nutzen :where() und haben
+ * damit Spezifität 0 – eigene Regeln wie `.fcb-bar { … }` gewinnen immer.
+ *
+ * --fcb-font               Schrift                         (inherit)
+ * --fcb-font-size          Schriftgröße                    (0.9375rem)
+ * --fcb-bg                 Hintergrund der Leiste          (#1f2937)
+ * --fcb-color              Textfarbe                       (#f9fafb)
+ * --fcb-border             Rahmen                          (1px solid transparent)
+ * --fcb-radius             Eckenradius                     (0.75rem)
+ * --fcb-shadow             Schatten
+ * --fcb-padding            Innenabstand                    (0.75rem 1rem)
+ * --fcb-gap                Abstand zwischen Elementen      (0.75rem)
+ * --fcb-max-width          Maximale Breite                 (48rem)
+ * --fcb-offset             Abstand zum Viewport-Rand       (1rem)
+ * --fcb-z-index            Stapelreihenfolge               (1000)
+ * --fcb-indicator-color    Punkt vor dem Text              (#fbbf24)
+ * --fcb-hint-color         Farbe des Hinweises bei Fehlern (#fca5a5)
+ * --fcb-button-radius      Eckenradius der Buttons         (0.5rem)
+ * --fcb-button-padding     Innenabstand der Buttons        (0.5rem 1rem)
+ * --fcb-button-font-weight Schriftstärke der Buttons       (600)
+ * --fcb-primary-bg         Speichern: Hintergrund          (#f9fafb)
+ * --fcb-primary-color      Speichern: Text                 (#111827)
+ * --fcb-primary-bg-hover   Speichern: Hover                (#e5e7eb)
+ * --fcb-secondary-bg       Verwerfen: Hintergrund          (transparent)
+ * --fcb-secondary-color    Verwerfen: Text                 (currentColor)
+ * --fcb-secondary-border   Verwerfen: Rahmen               (1px solid rgb(255 255 255 / 0.35))
+ * --fcb-secondary-bg-hover Verwerfen: Hover                (rgb(255 255 255 / 0.1))
+ * --fcb-focus-ring         Fokus-Rahmen                    (2px solid #60a5fa)
+ * --fcb-duration           Dauer der Ein-/Ausblendung      (200ms)
+ */
+
+:where(.fcb-form-change-bar) {
+  display: block;
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-sr-only) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ------------------------------------------------------------------ Leiste */
+
+:where(.fcb-form-change-bar) :where(.fcb-bar) {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--fcb-gap, 0.75rem);
+  padding: var(--fcb-padding, 0.75rem 1rem);
+  font-family: var(--fcb-font, inherit);
+  font-size: var(--fcb-font-size, 0.9375rem);
+  line-height: 1.4;
+  color: var(--fcb-color, #f9fafb);
+  background: var(--fcb-bg, #1f2937);
+  border: var(--fcb-border, 1px solid transparent);
+  border-radius: var(--fcb-radius, 0.75rem);
+  box-shadow: var(
+    --fcb-shadow,
+    0 10px 25px -5px rgb(0 0 0 / 0.25),
+    0 8px 10px -6px rgb(0 0 0 / 0.2)
+  );
+  transition:
+    opacity var(--fcb-duration, 200ms) ease,
+    transform var(--fcb-duration, 200ms) ease,
+    display var(--fcb-duration, 200ms) allow-discrete;
+}
+
+/* Geschlossen: aus Layout, Tab-Reihenfolge und Accessibility-Tree entfernt. */
+:where(.fcb-form-change-bar[data-state='closed']) :where(.fcb-bar) {
+  display: none;
+  opacity: 0;
+}
+
+@starting-style {
+  :where(.fcb-form-change-bar[data-state='open']) :where(.fcb-bar) {
+    opacity: 0;
+    transform: translateY(var(--_fcb-enter-offset, 0.5rem));
+  }
+}
+
+/* -------------------------------------------------------------- Positionen */
+
+:where(.fcb-form-change-bar[data-position='bottom'], .fcb-form-change-bar[data-position='top'])
+  :where(.fcb-bar) {
+  position: fixed;
+  inset-inline: 0;
+  z-index: var(--fcb-z-index, 1000);
+  width: calc(100% - 2 * var(--fcb-offset, 1rem));
+  max-width: var(--fcb-max-width, 48rem);
+  margin-inline: auto;
+}
+
+:where(.fcb-form-change-bar[data-position='bottom']) :where(.fcb-bar) {
+  bottom: var(--fcb-offset, 1rem);
+}
+
+:where(.fcb-form-change-bar[data-position='top']) :where(.fcb-bar) {
+  top: var(--fcb-offset, 1rem);
+  --_fcb-enter-offset: -0.5rem;
+}
+
+:where(
+    .fcb-form-change-bar[data-position='sticky-bottom'],
+    .fcb-form-change-bar[data-position='sticky-top']
+  )
+  :where(.fcb-bar) {
+  position: sticky;
+  z-index: var(--fcb-z-index, 1000);
+}
+
+:where(.fcb-form-change-bar[data-position='sticky-bottom']) :where(.fcb-bar) {
+  bottom: var(--fcb-offset, 1rem);
+}
+
+:where(.fcb-form-change-bar[data-position='sticky-top']) :where(.fcb-bar) {
+  top: var(--fcb-offset, 1rem);
+  --_fcb-enter-offset: -0.5rem;
+}
+
+/* --------------------------------------------------------------- Inhalt */
+
+:where(.fcb-form-change-bar) :where(.fcb-bar__message) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  min-width: 0;
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-bar__indicator) {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--fcb-indicator-color, #fbbf24);
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-bar__text) {
+  font-weight: 500;
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-bar__hint) {
+  color: var(--fcb-hint-color, #fca5a5);
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-bar__actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+/* ---------------------------------------------------------------- Buttons */
+
+:where(.fcb-form-change-bar) :where(.fcb-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: var(--fcb-button-padding, 0.5rem 1rem);
+  font: inherit;
+  font-weight: var(--fcb-button-font-weight, 600);
+  border-radius: var(--fcb-button-radius, 0.5rem);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-button:focus-visible) {
+  outline: var(--fcb-focus-ring, 2px solid #60a5fa);
+  outline-offset: 2px;
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-button[aria-disabled='true']) {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-button--primary) {
+  color: var(--fcb-primary-color, #111827);
+  background: var(--fcb-primary-bg, #f9fafb);
+  border: 1px solid transparent;
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-button--primary:not([aria-disabled='true']):hover) {
+  background: var(--fcb-primary-bg-hover, #e5e7eb);
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-button--secondary) {
+  color: var(--fcb-secondary-color, currentColor);
+  background: var(--fcb-secondary-bg, transparent);
+  border: var(--fcb-secondary-border, 1px solid rgb(255 255 255 / 0.35));
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-button--secondary:not([aria-disabled='true']):hover) {
+  background: var(--fcb-secondary-bg-hover, rgb(255 255 255 / 0.1));
+}
+
+:where(.fcb-form-change-bar) :where(.fcb-spinner) {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: fcb-spin 700ms linear infinite;
+}
+
+@keyframes fcb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Windows-Kontrastmodus: Buttons klar abgrenzen. */
+@media (forced-colors: active) {
+  :where(.fcb-form-change-bar) :where(.fcb-bar, .fcb-button) {
+    border: 1px solid CanvasText;
+  }
+  :where(.fcb-form-change-bar) :where(.fcb-bar__indicator) {
+    background: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.fcb-form-change-bar) :where(.fcb-bar, .fcb-button) {
+    transition: none;
+  }
+  :where(.fcb-form-change-bar) :where(.fcb-spinner) {
+    animation-duration: 2s;
+  }
+}

@@ -1,0 +1,266 @@
+<div class="page" [attr.data-theme]="theme()">
+  <header class="intro">
+    <h1>Änderungsleiste für Formulare</h1>
+    <p>
+      Eine Angular-Komponente ohne weitere Abhängigkeiten, die bei ungespeicherten Änderungen
+      erscheint. Ändere ein Feld im Profil – und tippe den alten Wert wieder ein: Die Leiste
+      verschwindet wieder.
+    </p>
+  </header>
+
+  <main class="layout">
+    <section class="card" aria-labelledby="settings-title">
+      <h2 id="settings-title">Einstellungen der Demo</h2>
+
+      <fieldset>
+        <legend>Position</legend>
+        <div class="choices">
+          @for (p of positions; track p) {
+            <label>
+              <input
+                type="radio"
+                name="position"
+                [value]="p"
+                [checked]="position() === p"
+                (change)="position.set(p)"
+              />
+              {{ p }}
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Design (CSS Custom Properties)</legend>
+        <div class="choices">
+          <label
+            ><input
+              type="radio"
+              name="theme"
+              value="dark"
+              [checked]="theme() === 'dark'"
+              (change)="theme.set('dark')"
+            />
+            Dunkel (Standard)</label
+          >
+          <label
+            ><input
+              type="radio"
+              name="theme"
+              value="light"
+              [checked]="theme() === 'light'"
+              (change)="theme.set('light')"
+            />
+            Hell</label
+          >
+          <label
+            ><input
+              type="radio"
+              name="theme"
+              value="brand"
+              [checked]="theme() === 'brand'"
+              (change)="theme.set('brand')"
+            />
+            Marke</label
+          >
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sprache der Texte</legend>
+        <div class="choices">
+          <label
+            ><input
+              type="radio"
+              name="lang"
+              value="de"
+              [checked]="language() === 'de'"
+              (change)="language.set('de')"
+            />
+            Deutsch</label
+          >
+          <label
+            ><input
+              type="radio"
+              name="lang"
+              value="en"
+              [checked]="language() === 'en'"
+              (change)="language.set('en')"
+            />
+            Englisch</label
+          >
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Optionen</legend>
+        <div class="choices choices--stacked">
+          <label
+            ><input
+              type="checkbox"
+              [checked]="showCount()"
+              (change)="showCount.set(!showCount())"
+            />
+            Anzahl anzeigen</label
+          >
+          <label
+            ><input
+              type="checkbox"
+              [checked]="showDiscard()"
+              (change)="showDiscard.set(!showDiscard())"
+            />
+            „Verwerfen“ anzeigen</label
+          >
+          <label
+            ><input
+              type="checkbox"
+              [checked]="blockInvalid()"
+              (change)="blockInvalid.set(!blockInvalid())"
+            />
+            Speichern bei Fehlern blockieren</label
+          >
+        </div>
+      </fieldset>
+      <p class="note">
+        Tipp: <kbd>Strg</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> speichert, solange Änderungen offen sind.
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="profile-title">
+      <div class="card__head">
+        <h2 id="profile-title">Beispiel 1: Profil</h2>
+        <button type="button" class="link" (click)="loadFromServer()">
+          Daten „vom Server“ laden
+        </button>
+      </div>
+
+      <form [formGroup]="profile" class="form" novalidate>
+        <label class="field">
+          <span>Name *</span>
+          <input
+            formControlName="name"
+            autocomplete="name"
+            aria-required="true"
+            [attr.aria-invalid]="profile.controls.name.invalid && profile.controls.name.touched"
+            aria-describedby="name-error"
+          />
+          @if (profile.controls.name.invalid && profile.controls.name.touched) {
+            <small id="name-error" class="error">Bitte gib einen Namen ein.</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>E-Mail *</span>
+          <input
+            type="email"
+            formControlName="email"
+            autocomplete="email"
+            aria-required="true"
+            [attr.aria-invalid]="profile.controls.email.invalid && profile.controls.email.touched"
+            aria-describedby="email-error"
+          />
+          @if (profile.controls.email.invalid && profile.controls.email.touched) {
+            <small id="email-error" class="error">Bitte gib eine gültige E-Mail-Adresse ein.</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Rolle</span>
+          <select formControlName="role">
+            <option value="dev">Entwicklung</option>
+            <option value="design">Design</option>
+            <option value="lead">Teamleitung</option>
+          </select>
+        </label>
+
+        <label class="check">
+          <input type="checkbox" formControlName="newsletter" /> Newsletter abonnieren
+        </label>
+
+        <label class="field">
+          <span>Über mich</span>
+          <textarea formControlName="bio" rows="3"></textarea>
+        </label>
+
+        <fieldset formArrayName="skills" class="skills">
+          <legend>Fähigkeiten</legend>
+          @for (skill of profile.controls.skills.controls; track skill; let i = $index) {
+            <div class="skill">
+              <input [formControlName]="i" [attr.aria-label]="'Fähigkeit ' + (i + 1)" />
+              <button
+                type="button"
+                class="link"
+                (click)="removeSkill(i)"
+                [attr.aria-label]="'Fähigkeit ' + (i + 1) + ' entfernen'"
+              >
+                Entfernen
+              </button>
+            </div>
+          }
+          <button type="button" class="link" (click)="addSkill()">+ Fähigkeit hinzufügen</button>
+        </fieldset>
+
+        @if (lastSaved(); as time) {
+          <p class="note">Zuletzt gespeichert um {{ time }} Uhr.</p>
+        }
+
+        <fcb-form-change-bar
+          [form]="profile"
+          [position]="position()"
+          [labels]="labels()"
+          [showCount]="showCount()"
+          [showDiscard]="showDiscard()"
+          [blockSaveWhenInvalid]="blockInvalid()"
+          [saving]="saving()"
+          (save)="onSave($event)"
+        />
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="settings-form-title">
+      <h2 id="settings-form-title">Beispiel 2: Inline mit eigenen Templates</h2>
+      <p class="note">
+        Text und Buttons kommen hier aus <code>ng-template</code>s. Die Leiste steht inline und ist
+        per Klasse umgestaltet.
+      </p>
+
+      <form [formGroup]="settings" class="form" novalidate>
+        <label class="field">
+          <span>Design</span>
+          <select formControlName="theme">
+            <option value="system">System</option>
+            <option value="light">Hell</option>
+            <option value="dark">Dunkel</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Dichte</span>
+          <select formControlName="density">
+            <option value="compact">Kompakt</option>
+            <option value="normal">Normal</option>
+            <option value="comfortable">Großzügig</option>
+          </select>
+        </label>
+        <label class="check">
+          <input type="checkbox" formControlName="notifications" /> Benachrichtigungen
+        </label>
+
+        <fcb-form-change-bar
+          class="inline-bar"
+          [form]="settings"
+          position="inline"
+          [saveShortcut]="false"
+          (save)="$event.complete()"
+        >
+          <ng-template fcbChangeBarMessage let-count let-paths="paths">
+            <strong>{{ count }} geändert:</strong> {{ fieldNames(paths) }}
+          </ng-template>
+          <ng-template fcbChangeBarActions let-save="save" let-discard="discard">
+            <button type="button" class="link" (click)="discard()">Zurücksetzen</button>
+            <button type="button" class="primary" (click)="save()">Übernehmen</button>
+          </ng-template>
+        </fcb-form-change-bar>
+      </form>
+    </section>
+  </main>
+</div>
