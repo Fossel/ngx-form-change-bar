@@ -11,22 +11,27 @@ import {
 } from 'ngx-form-change-bar';
 
 type Theme = 'dark' | 'light' | 'brand';
-type Language = 'de' | 'en';
+type Language = 'en' | 'de';
 
-const ENGLISH_LABELS: Partial<FormChangeBarLabels> = {
+/** Example translation: every text of the bar can be replaced. */
+const GERMAN_LABELS: Partial<FormChangeBarLabels> = {
   message: (count) =>
-    count === 0 ? 'Unsaved changes' : count === 1 ? '1 unsaved change' : `${count} unsaved changes`,
-  save: 'Save',
-  saving: 'Saving …',
-  discard: 'Discard',
-  invalid: 'Please check the highlighted fields.',
-  regionLabel: 'Unsaved changes',
+    count === 0
+      ? 'Ungespeicherte Änderungen'
+      : count === 1
+        ? '1 ungespeicherte Änderung'
+        : `${count} ungespeicherte Änderungen`,
+  save: 'Speichern',
+  saving: 'Speichert …',
+  discard: 'Verwerfen',
+  invalid: 'Bitte prüfe die markierten Felder.',
+  regionLabel: 'Ungespeicherte Änderungen',
 };
 
 const FIELD_NAMES: Record<string, string> = {
-  theme: 'Design',
-  density: 'Dichte',
-  notifications: 'Benachrichtigungen',
+  theme: 'Theme',
+  density: 'Density',
+  notifications: 'Notifications',
 };
 
 @Component({
@@ -36,7 +41,7 @@ const FIELD_NAMES: Record<string, string> = {
   styleUrl: './app.css',
 })
 export class App {
-  // ------------------------------------------------ Einstellungen der Demo
+  // ------------------------------------------------------- Demo settings
   protected readonly positions: FormChangeBarPosition[] = [
     'bottom',
     'top',
@@ -45,13 +50,13 @@ export class App {
   ];
   protected readonly position = signal<FormChangeBarPosition>('bottom');
   protected readonly theme = signal<Theme>('dark');
-  protected readonly language = signal<Language>('de');
+  protected readonly language = signal<Language>('en');
   protected readonly showCount = signal(true);
   protected readonly showDiscard = signal(true);
   protected readonly blockInvalid = signal(true);
-  protected readonly labels = computed(() => (this.language() === 'en' ? ENGLISH_LABELS : {}));
+  protected readonly labels = computed(() => (this.language() === 'de' ? GERMAN_LABELS : {}));
 
-  // ------------------------------------------------------ Beispiel 1: Profil
+  // ------------------------------------------------- Example 1: profile
   protected readonly profile = new FormGroup({
     name: new FormControl('Ada Lovelace', { nonNullable: true, validators: Validators.required }),
     email: new FormControl('ada@example.org', {
@@ -67,7 +72,7 @@ export class App {
   protected readonly lastSaved = signal<string | null>(null);
 
   protected addSkill(): void {
-    // Erst dirty markieren, dann ändern – sonst zählt die Änderung als neuer Ausgangswert.
+    // Mark as dirty first, then change – otherwise the change becomes the new baseline.
     this.profile.markAsDirty();
     this.profile.controls.skills.push(new FormControl('', { nonNullable: true }));
   }
@@ -77,7 +82,7 @@ export class App {
     this.profile.controls.skills.removeAt(index);
   }
 
-  /** Simuliert das Laden vom Server: Das unberührte Formular übernimmt die Werte als Ausgangswert. */
+  /** Simulates loading from a server: the pristine form adopts the values as its baseline. */
   protected loadFromServer(): void {
     this.profile.controls.skills.clear();
     ['Angular', 'TypeScript', 'CSS'].forEach((skill) =>
@@ -88,14 +93,14 @@ export class App {
       email: 'grace@example.org',
       role: 'lead',
       newsletter: true,
-      bio: 'Erfinderin des ersten Compilers.',
+      bio: 'Inventor of the first compiler.',
       skills: ['Angular', 'TypeScript', 'CSS'],
     });
   }
 
   /**
-   * `reset()` kann FormArray-Einträge weder anlegen noch entfernen. Deshalb das
-   * Array passend zum Ausgangswert neu aufbauen und dann zurücksetzen.
+   * `reset()` can neither add nor remove FormArray entries. So rebuild the
+   * array to match the baseline, then reset.
    */
   protected onDiscard(event: FormChangeBarDiscardEvent): void {
     event.preventDefault();
@@ -108,15 +113,15 @@ export class App {
 
   protected onSave(event: FormChangeBarSaveEvent): void {
     this.saving.set(true);
-    // Hier würde normalerweise ein HTTP-Request stehen.
+    // This is where an HTTP request would normally go.
     setTimeout(() => {
       this.saving.set(false);
       event.complete();
-      this.lastSaved.set(new Date().toLocaleTimeString('de-DE'));
+      this.lastSaved.set(new Date().toLocaleTimeString('en-GB'));
     }, 1200);
   }
 
-  // ------------------------------------- Beispiel 2: eigene Templates, inline
+  // ------------------------------- Example 2: custom templates, inline
   protected readonly settings = new FormGroup({
     theme: new FormControl('system', { nonNullable: true }),
     density: new FormControl('normal', { nonNullable: true }),

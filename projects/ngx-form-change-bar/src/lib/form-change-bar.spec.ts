@@ -22,7 +22,7 @@ import { FormChangeBarMessage } from './form-change-bar.templates';
         (discard)="discarded = $event"
       >
         @if (customMessage()) {
-          <ng-template fcbChangeBarMessage let-count>Eigene Nachricht: {{ count }}</ng-template>
+          <ng-template fcbChangeBarMessage let-count>Custom message: {{ count }}</ng-template>
         }
       </fcb-form-change-bar>
     </form>
@@ -51,7 +51,7 @@ describe('FormChangeBar', () => {
   const buttons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.fcb-button'));
   const userEdit = async (name: keyof Host['form']['controls'], value: string) => {
     const control = host.form.controls[name] as FormControl<string>;
-    // Wie der DefaultValueAccessor: erst dirty markieren, dann Wert setzen.
+    // Like DefaultValueAccessor: mark dirty first, then set the value.
     control.markAsDirty();
     control.setValue(value);
     await fixture.whenStable();
@@ -60,7 +60,7 @@ describe('FormChangeBar', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Host],
-      providers: [provideFormChangeBar({ labels: { save: 'Sichern' } })],
+      providers: [provideFormChangeBar({ labels: { save: 'Store' } })],
     }).compileComponents();
     fixture = TestBed.createComponent(Host);
     host = fixture.componentInstance;
@@ -68,22 +68,22 @@ describe('FormChangeBar', () => {
     await fixture.whenStable();
   });
 
-  it('ist ohne Änderungen geschlossen', () => {
+  it('is closed without changes', () => {
     expect(barHost().dataset['state']).toBe('closed');
     expect(host.bar().count()).toBe(0);
     expect(status()).toBe('');
   });
 
-  it('zählt Änderungen und kündigt sie an', async () => {
+  it('counts changes and announces them', async () => {
     await userEdit('name', 'Grace');
     await userEdit('city', 'Berlin');
     expect(barHost().dataset['state']).toBe('open');
     expect(host.bar().count()).toBe(2);
     expect(host.bar().changedPaths()).toEqual(['name', 'city']);
-    expect(status()).toBe('2 ungespeicherte Änderungen');
+    expect(status()).toBe('2 unsaved changes');
   });
 
-  it('schließt sich, wenn ein Wert auf den Ausgangswert zurückgetippt wird', async () => {
+  it('closes when a value is typed back to its original', async () => {
     await userEdit('name', 'Grace');
     await userEdit('name', 'Ada');
     expect(host.form.dirty).toBe(true);
@@ -91,7 +91,7 @@ describe('FormChangeBar', () => {
     expect(barHost().dataset['state']).toBe('closed');
   });
 
-  it('übernimmt programmatisch gesetzte Werte im unberührten Formular als Ausgangswert', async () => {
+  it('adopts programmatic values in a pristine form as the baseline', async () => {
     host.form.patchValue({ name: 'Geladen vom Server' });
     await fixture.whenStable();
     expect(host.bar().hasChanges()).toBe(false);
@@ -100,7 +100,7 @@ describe('FormChangeBar', () => {
     expect(host.bar().count()).toBe(1);
   });
 
-  it('verwirft Änderungen und setzt auf den Ausgangswert zurück', async () => {
+  it('discards changes and resets to the baseline', async () => {
     await userEdit('name', 'Grace');
     buttons()[0].click();
     await fixture.whenStable();
@@ -110,17 +110,17 @@ describe('FormChangeBar', () => {
     expect(barHost().dataset['state']).toBe('closed');
   });
 
-  it('respektiert preventDefault beim Verwerfen', async () => {
+  it('respects preventDefault on discard', async () => {
     host.bar().discard.subscribe((event) => event.preventDefault());
     await userEdit('name', 'Grace');
     host.bar().discardChanges();
     expect(host.form.controls.name.value).toBe('Grace');
   });
 
-  it('löst save aus und übernimmt den Wert nach complete()', async () => {
+  it('emits save and adopts the value after complete()', async () => {
     await userEdit('city', 'Berlin');
     const save = buttons()[1];
-    expect(save.textContent?.trim()).toBe('Sichern');
+    expect(save.textContent?.trim()).toBe('Store');
     save.click();
     expect(host.saved?.value).toEqual({ name: 'Ada', city: 'Berlin', tags: ['a'] });
     expect(host.saved?.paths).toEqual(['city']);
@@ -131,17 +131,17 @@ describe('FormChangeBar', () => {
     expect(host.bar().hasChanges()).toBe(false);
   });
 
-  it('blockiert Speichern bei ungültigem Formular und zeigt einen Hinweis', async () => {
+  it('blocks saving an invalid form and shows a hint', async () => {
     await userEdit('name', '');
     host.bar().saveChanges();
     await fixture.whenStable();
     expect(host.saved).toBeUndefined();
     expect(host.form.controls.name.touched).toBe(true);
     expect(el.querySelector('.fcb-bar__hint')).not.toBeNull();
-    expect(status()).toContain('Bitte prüfe die markierten Felder.');
+    expect(status()).toContain('Please check the highlighted fields.');
   });
 
-  it('sperrt die Buttons während des Speicherns', async () => {
+  it('disables the buttons while saving', async () => {
     await userEdit('name', 'Grace');
     host.saving.set(true);
     await fixture.whenStable();
@@ -151,14 +151,14 @@ describe('FormChangeBar', () => {
     expect(host.saved).toBeUndefined();
   });
 
-  it('zählt hinzugefügte FormArray-Einträge', async () => {
+  it('counts added FormArray entries', async () => {
     host.form.markAsDirty();
     host.form.controls.tags.push(new FormControl('b', { nonNullable: true }));
     await fixture.whenStable();
     expect(host.bar().changedPaths()).toEqual(['tags.1']);
   });
 
-  it('lässt die Leiste offen und warnt, wenn reset() ein FormArray nicht wiederherstellen kann', async () => {
+  it('keeps the bar open and warns when reset() cannot restore a FormArray', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     host.form.markAsDirty();
     host.form.controls.tags.push(new FormControl('b', { nonNullable: true }));
@@ -170,7 +170,7 @@ describe('FormChangeBar', () => {
     warn.mockRestore();
   });
 
-  it('stellt FormArrays per preventDefault und eigenem Neuaufbau wieder her', async () => {
+  it('restores FormArrays via preventDefault and a custom rebuild', async () => {
     host.bar().discard.subscribe((event) => {
       event.preventDefault();
       const baseline = event.baseline as { tags: string[] };
@@ -196,7 +196,7 @@ describe('FormChangeBar', () => {
     expect(host.bar().hasChanges()).toBe(false);
   });
 
-  it('speichert per Strg+S, wenn aktiviert', async () => {
+  it('saves with Ctrl+S when enabled', async () => {
     await userEdit('name', 'Grace');
     const event = new KeyboardEvent('keydown', { key: 's', ctrlKey: true, cancelable: true });
     document.dispatchEvent(event);
@@ -204,16 +204,14 @@ describe('FormChangeBar', () => {
     expect(host.saved).toBeDefined();
   });
 
-  it('hat eine beschriftete Region und nutzt eigene Templates', async () => {
+  it('has a labelled region and uses custom templates', async () => {
     host.customMessage.set(true);
     await userEdit('name', 'Grace');
-    expect(el.querySelector('section.fcb-bar')?.getAttribute('aria-label')).toBe(
-      'Ungespeicherte Änderungen',
-    );
-    expect(el.querySelector('.fcb-bar__message')?.textContent).toContain('Eigene Nachricht: 1');
+    expect(el.querySelector('section.fcb-bar')?.getAttribute('aria-label')).toBe('Unsaved changes');
+    expect(el.querySelector('.fcb-bar__message')?.textContent).toContain('Custom message: 1');
   });
 
-  it('gibt den Fokus nach dem Verwerfen an das Formular zurück', async () => {
+  it('returns focus to the form after discarding', async () => {
     await userEdit('name', 'Grace');
     buttons()[0].focus();
     buttons()[0].click();
@@ -222,7 +220,7 @@ describe('FormChangeBar', () => {
   });
 });
 
-describe('FormChangeBar (manueller Modus)', () => {
+describe('FormChangeBar (manual mode)', () => {
   @Component({
     imports: [FormChangeBar],
     template: `<fcb-form-change-bar [changes]="changes()" position="inline" />`,
@@ -231,7 +229,7 @@ describe('FormChangeBar (manueller Modus)', () => {
     readonly changes = signal(0);
   }
 
-  it('zeigt sich anhand von [changes]', async () => {
+  it('shows based on [changes]', async () => {
     const fixture = TestBed.createComponent(ManualHost);
     document.body.appendChild(fixture.nativeElement);
     await fixture.whenStable();
@@ -241,6 +239,6 @@ describe('FormChangeBar (manueller Modus)', () => {
     await fixture.whenStable();
     expect(bar.dataset['state']).toBe('open');
     expect(bar.dataset['position']).toBe('inline');
-    expect(bar.textContent).toContain('3 ungespeicherte Änderungen');
+    expect(bar.textContent).toContain('3 unsaved changes');
   });
 });

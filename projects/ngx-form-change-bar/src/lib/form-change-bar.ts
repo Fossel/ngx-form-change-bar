@@ -30,28 +30,28 @@ import {
 } from './form-change-bar.templates';
 import { ChangePath, cloneValue, diffPaths, isEqualValue } from './form-diff';
 
-/** Wird beim Klick auf „Speichern“ ausgelöst. */
+/** Emitted when "Save" is clicked. */
 export interface FormChangeBarSaveEvent<T = unknown> {
-  /** Aktueller Formularwert (bzw. `null` ohne Formular). */
+  /** Current form value (`null` without a form). */
   value: T;
   form: AbstractControl | null;
-  /** Geänderte Pfade relativ zum Ausgangswert. */
+  /** Changed paths relative to the baseline. */
   paths: readonly ChangePath[];
-  /** Nach erfolgreichem Speichern aufrufen: aktueller Wert wird neuer Ausgangswert. */
+  /** Call after a successful save: the current value becomes the new baseline. */
   complete: () => void;
 }
 
-/** Wird beim Klick auf „Verwerfen“ ausgelöst, bevor das Formular zurückgesetzt wird. */
+/** Emitted when "Discard" is clicked, before the form is reset. */
 export interface FormChangeBarDiscardEvent<T = unknown> {
-  /** Ausgangswert, auf den zurückgesetzt wird. */
+  /** Baseline the form is reset to. */
   baseline: T;
   form: AbstractControl | null;
-  /** Verhindert das automatische `form.reset(baseline)`, z. B. um FormArrays selbst neu aufzubauen. */
+  /** Prevents the automatic `form.reset(baseline)`, e.g. to rebuild FormArrays yourself. */
   preventDefault: () => void;
 }
 
 /**
- * Leiste, die bei ungespeicherten Formularänderungen erscheint.
+ * A bar that appears while a form has unsaved changes.
  *
  * ```html
  * <form [formGroup]="form">
@@ -83,15 +83,15 @@ export class FormChangeBar {
 
   // ---------------------------------------------------------------- Inputs
 
-  /** Das zu beobachtende Formular (FormGroup, FormArray oder FormControl). */
+  /** The form to watch (FormGroup, FormArray or FormControl). */
   readonly form = input<AbstractControl | null>(null);
   /**
-   * Manueller Modus ohne `form`: Anzahl Änderungen von außen setzen
-   * (z. B. für Signal Forms oder eigene Zustände). `> 0` zeigt die Leiste.
+   * Manual mode without `form`: set the number of changes from outside
+   * (e.g. for Signal Forms or custom state). `> 0` shows the bar.
    */
   readonly changes = input<number | null>(null);
   readonly position = input<FormChangeBarPosition>(this.config.position);
-  /** Einzelne Texte überschreiben; der Rest kommt aus der Konfiguration. */
+  /** Override individual texts; the rest comes from the configuration. */
   readonly labels = input<Partial<FormChangeBarLabels>>({});
   readonly showCount = input(this.config.showCount, { transform: booleanAttribute });
   readonly showDiscard = input(this.config.showDiscard, { transform: booleanAttribute });
@@ -101,11 +101,11 @@ export class FormChangeBar {
   readonly saveShortcut = input(this.config.saveShortcut, { transform: booleanAttribute });
   readonly warnOnLeave = input(this.config.warnOnLeave, { transform: booleanAttribute });
   readonly includeDisabled = input(this.config.includeDisabled, { transform: booleanAttribute });
-  /** Während `true` sind die Buttons gesperrt und „Speichert …“ wird angezeigt. */
+  /** While `true`, the buttons are disabled and "Saving …" is shown. */
   readonly saving = input(false, { transform: booleanAttribute });
   /**
-   * Wohin der Fokus geht, wenn die Leiste nach Speichern/Verwerfen verschwindet.
-   * Element oder CSS-Selektor. Standard: das umgebende `<form>`.
+   * Where focus moves when the bar disappears after save/discard.
+   * Element or CSS selector. Default: the surrounding `<form>`.
    */
   readonly focusTarget = input<HTMLElement | string | null>(null);
 
@@ -125,15 +125,15 @@ export class FormChangeBar {
   protected readonly invalid = signal(false);
   protected readonly showInvalidHint = signal(false);
 
-  /** Pfade der geänderten Werte (leer im manuellen Modus). */
+  /** Paths of the changed values (empty in manual mode). */
   readonly changedPaths = computed<readonly ChangePath[]>(() =>
     this.form() && !this.pristine() ? diffPaths(this.baseline(), this.current()) : [],
   );
-  /** Anzahl geänderter Werte. */
+  /** Number of changed values. */
   readonly count = computed(() =>
     this.form() ? this.changedPaths().length : Math.max(0, this.changes() ?? 0),
   );
-  /** `true`, solange es ungespeicherte Änderungen gibt. */
+  /** `true` while there are unsaved changes. */
   readonly hasChanges = computed(() => this.count() > 0);
   protected readonly visible = computed(() => this.hasChanges() || this.saving());
 
@@ -163,7 +163,7 @@ export class FormChangeBar {
   }));
 
   constructor() {
-    // Bei jedem neuen `form`-Input: Ausgangswert festhalten und Ereignisse abonnieren.
+    // For every new `form` input: capture the baseline and subscribe to events.
     effect((onCleanup) => {
       const form = this.form();
       if (!form) {
@@ -177,7 +177,7 @@ export class FormChangeBar {
       onCleanup(() => sub.unsubscribe());
     });
 
-    // Hinweis auf ungültige Felder ausblenden, sobald das Formular gültig ist oder die Leiste verschwindet.
+    // Hide the invalid-fields hint once the form is valid or the bar disappears.
     effect(() => {
       if (!this.invalid() || !this.visible()) {
         untracked(() => this.showInvalidHint.set(false));
@@ -188,8 +188,8 @@ export class FormChangeBar {
   // ------------------------------------------------------------ Public API
 
   /**
-   * Aktuellen Wert als neuen Ausgangswert übernehmen (z. B. nach erfolgreichem Speichern).
-   * Markiert das Formular als `pristine`.
+   * Adopt the current value as the new baseline (e.g. after a successful save).
+   * Marks the form as `pristine`.
    */
   markAsSaved(): void {
     const form = this.form();
@@ -204,7 +204,7 @@ export class FormChangeBar {
     }
   }
 
-  /** Löst „Speichern“ aus – wie ein Klick auf den Button. */
+  /** Triggers "Save", just like clicking the button. */
   saveChanges(): void {
     if (this.saving()) {
       return;
@@ -224,7 +224,7 @@ export class FormChangeBar {
     });
   }
 
-  /** Löst „Verwerfen“ aus – setzt das Formular auf den Ausgangswert zurück. */
+  /** Triggers "Discard": resets the form to the baseline. */
   discardChanges(): void {
     if (this.saving()) {
       return;
@@ -238,16 +238,16 @@ export class FormChangeBar {
       const original = this.baseline();
       form.reset(baseline);
       if (!isEqualValue(this.read(form), original)) {
-        // reset() fügt keine FormArray-Einträge hinzu und entfernt keine. Statt den
-        // falschen Wert still als Ausgangswert zu übernehmen, bleibt die Leiste offen.
+        // reset() neither adds nor removes FormArray entries. Instead of silently
+        // adopting the wrong value as the baseline, keep the bar open.
         this.baseline.set(original);
         form.markAsDirty();
         if (isDevMode()) {
           console.warn(
-            '[fcb-form-change-bar] Das Formular konnte nicht vollständig zurückgesetzt werden ' +
-              '(vermutlich hat sich die Länge eines FormArrays geändert). Im (discard)-Event ' +
-              'preventDefault() aufrufen, die FormArrays passend zu event.baseline neu aufbauen ' +
-              'und dann form.reset(event.baseline) aufrufen.',
+            '[fcb-form-change-bar] The form could not be fully reset ' +
+              '(probably the length of a FormArray changed). In the (discard) event, call ' +
+              'preventDefault(), rebuild the FormArrays to match event.baseline and then ' +
+              'call form.reset(event.baseline).',
           );
         }
       }
@@ -279,7 +279,7 @@ export class FormChangeBar {
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
     if (this.warnOnLeave() && this.hasChanges()) {
       event.preventDefault();
-      // Für ältere Browser nötig.
+      // Required by older browsers.
       event.returnValue = '';
     }
   }
@@ -290,9 +290,9 @@ export class FormChangeBar {
 
   private sync(form: AbstractControl): void {
     const value = this.read(form);
-    // Ein unberührtes Formular hat per Definition keine Änderungen. Wird es
-    // programmatisch befüllt (patchValue nach HTTP-Load, reset(data)), wird
-    // dieser Wert zum neuen Ausgangswert.
+    // A pristine form has no changes by definition. If it is filled
+    // programmatically (patchValue after an HTTP load, reset(data)), that
+    // value becomes the new baseline.
     if (form.pristine) {
       this.baseline.set(cloneValue(value));
     }

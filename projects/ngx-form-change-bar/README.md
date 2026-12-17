@@ -1,34 +1,34 @@
-# Änderungsleiste für Formulare (`ngx-form-change-bar`)
+# Form change bar (`ngx-form-change-bar`)
 
-Eine Angular-Komponente, die erscheint, sobald ein Formular ungespeicherte Änderungen hat – mit Anzahl der Änderungen, „Speichern“ und „Verwerfen“.
+An Angular component that appears as soon as a form has unsaved changes – showing the number of changes plus "Save" and "Discard".
 
-- **Keine Abhängigkeiten** außer `@angular/core`, `@angular/common` und `@angular/forms`.
-- **Zählt echte Änderungen:** Wer einen Wert zurück auf den Ausgangswert tippt, sieht die Leiste wieder verschwinden (anders als `form.dirty`).
-- **Stylebar** über CSS Custom Properties und Klassen mit Spezifität 0 (`:where()`), eigene CSS-Regeln gewinnen immer.
-- **Konfigurierbar** über Inputs, app-weit über `provideFormChangeBar()` und über eigene `ng-template`s für Text und Buttons.
-- **Barrierearm:** beschriftete Region, Ansage per `role="status"`, `aria-disabled` statt `disabled` beim Speichern (Fokus bleibt erhalten), Fokus-Rückgabe nach dem Ausblenden, `prefers-reduced-motion` und Windows-Kontrastmodus.
-- Optional: <kbd>Strg</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> zum Speichern und Browser-Warnung beim Verlassen der Seite.
+- **No dependencies** besides `@angular/core`, `@angular/common` and `@angular/forms`.
+- **Counts real changes:** if a user types a value back to its original, the bar disappears again (unlike `form.dirty`).
+- **Styleable** via CSS custom properties and zero-specificity classes (`:where()`), so your own CSS rules always win.
+- **Configurable** via inputs, app-wide via `provideFormChangeBar()`, and with your own `ng-template`s for the text and the buttons.
+- **Accessible:** labelled region, announcements via `role="status"`, `aria-disabled` instead of `disabled` while saving (focus is kept), focus is returned after the bar hides, respects `prefers-reduced-motion` and Windows high contrast mode.
+- Optional: <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> to save, and a browser warning when leaving the page.
 
-## Demo lokal starten
+## Run the demo locally
 
 ```bash
 npm install
 npm start
 ```
 
-Dann <http://localhost:4200> öffnen. Die Demo liegt in `projects/demo`, die Komponente in `projects/ngx-form-change-bar`.
+Then open <http://localhost:4200>. The demo lives in `projects/demo`, the component in `projects/ngx-form-change-bar`.
 
-## In ein eigenes Projekt übernehmen
+## Use it in your own project
 
-**Variante A – kopieren (empfohlen, null Abhängigkeiten):** Den Ordner `projects/ngx-form-change-bar/src/lib` in dein Projekt kopieren (z. B. nach `src/app/shared/form-change-bar`). Die `*.spec.ts`-Dateien kannst du mitnehmen oder weglassen.
+**Option A – copy (recommended, zero dependencies):** copy the folder `projects/ngx-form-change-bar/src/lib` into your project (e.g. to `src/app/shared/form-change-bar`). The `*.spec.ts` files are optional.
 
-**Variante B – als Bibliothek bauen:**
+**Option B – build it as a library:**
 
 ```bash
-npm run build   # erzeugt dist/ngx-form-change-bar
+npm run build   # creates dist/ngx-form-change-bar
 ```
 
-## Verwendung
+## Usage
 
 ```ts
 import { FormChangeBar, FormChangeBarSaveEvent } from 'ngx-form-change-bar';
@@ -44,7 +44,7 @@ export class Profile {
   save(event: FormChangeBarSaveEvent) {
     this.saving.set(true);
     this.api.save(event.value).subscribe({
-      next: () => event.complete(), // aktueller Wert wird neuer Ausgangswert
+      next: () => event.complete(), // the current value becomes the new baseline
       complete: () => this.saving.set(false),
     });
   }
@@ -60,50 +60,50 @@ export class Profile {
 </form>
 ```
 
-### Wie Änderungen gezählt werden
+### How changes are counted
 
-- Beim Setzen von `[form]` wird der aktuelle Wert als **Ausgangswert** gemerkt.
-- Gezählt werden alle Werte (Blätter), die vom Ausgangswert abweichen. Neue oder entfernte FormArray-Einträge zählen je einmal.
-- Ein **unberührtes** Formular (`pristine`) hat nie Änderungen. Befüllst du es programmatisch (`patchValue` nach dem Laden, `reset(daten)`), wird dieser Wert automatisch zum neuen Ausgangswert.
-- Programmatische Änderungen, die *als Änderung zählen sollen* (z. B. „Eintrag hinzufügen“), vorher mit `form.markAsDirty()` markieren.
-- Nach dem Speichern `event.complete()` oder `bar.markAsSaved()` aufrufen.
+- When `[form]` is set, the current value is stored as the **baseline**.
+- Every value (leaf) that differs from the baseline counts as one change. Added or removed FormArray entries count once each.
+- A **pristine** form never has changes. If you fill it programmatically (`patchValue` after loading, `reset(data)`), that value automatically becomes the new baseline.
+- For programmatic changes that *should* count (e.g. "add entry"), call `form.markAsDirty()` first.
+- After saving, call `event.complete()` or `bar.markAsSaved()`.
 
 ### Inputs
 
-| Input | Typ | Standard | Beschreibung |
+| Input | Type | Default | Description |
 | --- | --- | --- | --- |
-| `form` | `AbstractControl \| null` | `null` | Zu beobachtendes Formular. |
-| `changes` | `number \| null` | `null` | Manueller Modus ohne `form` (z. B. für Signal Forms): Anzahl Änderungen. |
-| `position` | `'bottom' \| 'top' \| 'sticky-bottom' \| 'sticky-top' \| 'inline'` | `'bottom'` | Fixiert am Viewport, sticky im Container oder im Fluss. |
-| `labels` | `Partial<FormChangeBarLabels>` | `{}` | Texte überschreiben (Sprache, Wording). |
-| `showCount` | `boolean` | `true` | Anzahl im Text anzeigen. |
-| `showDiscard` | `boolean` | `true` | „Verwerfen“ anzeigen. |
-| `blockSaveWhenInvalid` | `boolean` | `true` | Bei ungültigem Formular: Felder als touched markieren, Hinweis zeigen, kein `save`. |
-| `saving` | `boolean` | `false` | Sperrt die Buttons und zeigt „Speichert …“. |
-| `saveShortcut` | `boolean` | `false` | <kbd>Strg</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> speichert. |
-| `warnOnLeave` | `boolean` | `false` | Browser-Warnung beim Verlassen der Seite. |
-| `includeDisabled` | `boolean` | `false` | Deaktivierte Felder mitvergleichen (`getRawValue()`). |
-| `focusTarget` | `HTMLElement \| string \| null` | `null` | Fokusziel, wenn die Leiste nach Speichern/Verwerfen verschwindet. Standard: umgebendes `<form>`. |
+| `form` | `AbstractControl \| null` | `null` | The form to watch. |
+| `changes` | `number \| null` | `null` | Manual mode without `form` (e.g. for Signal Forms): number of changes. |
+| `position` | `'bottom' \| 'top' \| 'sticky-bottom' \| 'sticky-top' \| 'inline'` | `'bottom'` | Fixed to the viewport, sticky inside its container, or in the normal flow. |
+| `labels` | `Partial<FormChangeBarLabels>` | `{}` | Override texts (language, wording). |
+| `showCount` | `boolean` | `true` | Show the count in the text. |
+| `showDiscard` | `boolean` | `true` | Show "Discard". |
+| `blockSaveWhenInvalid` | `boolean` | `true` | For invalid forms: mark fields as touched, show a hint, don't emit `save`. |
+| `saving` | `boolean` | `false` | Disables the buttons and shows "Saving …". |
+| `saveShortcut` | `boolean` | `false` | <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> saves. |
+| `warnOnLeave` | `boolean` | `false` | Browser warning when leaving the page. |
+| `includeDisabled` | `boolean` | `false` | Also compare disabled fields (`getRawValue()`). |
+| `focusTarget` | `HTMLElement \| string \| null` | `null` | Focus target when the bar disappears after save/discard. Default: the surrounding `<form>`. |
 
 ### Outputs
 
-| Output | Event | Beschreibung |
+| Output | Event | Description |
 | --- | --- | --- |
-| `save` | `{ value, form, paths, complete() }` | Klick auf „Speichern“ (oder Tastenkürzel). |
-| `discard` | `{ baseline, form, preventDefault() }` | Vor dem Zurücksetzen. `preventDefault()` verhindert `form.reset(baseline)`. **Wichtig bei FormArrays:** `reset()` legt keine Einträge an und entfernt keine – dann Array passend zu `baseline` neu aufbauen und selbst `form.reset(baseline)` aufrufen (siehe `onDiscard` in der Demo). Gelingt das Zurücksetzen nicht, bleibt die Leiste offen und es gibt eine Warnung in der Konsole. |
+| `save` | `{ value, form, paths, complete() }` | "Save" was clicked (or the shortcut used). |
+| `discard` | `{ baseline, form, preventDefault() }` | Before the reset. `preventDefault()` skips `form.reset(baseline)`. **Important for FormArrays:** `reset()` neither adds nor removes entries – rebuild the array to match `baseline` and call `form.reset(baseline)` yourself (see `onDiscard` in the demo). If the reset fails, the bar stays open and a warning is logged to the console. |
 
-### Öffentliche API (`#bar="fcbFormChangeBar"`)
+### Public API (`#bar="fcbFormChangeBar"`)
 
-`count()`, `changedPaths()`, `hasChanges()` (Signals) sowie `saveChanges()`, `discardChanges()`, `markAsSaved()`.
+`count()`, `changedPaths()`, `hasChanges()` (signals) and `saveChanges()`, `discardChanges()`, `markAsSaved()`.
 
-Beispiel für einen Router-Guard:
+Example router guard:
 
 ```ts
 export const unsavedChangesGuard: CanDeactivateFn<{ bar: Signal<FormChangeBar> }> = (component) =>
-  !component.bar().hasChanges() || confirm('Ungespeicherte Änderungen verwerfen?');
+  !component.bar().hasChanges() || confirm('Discard unsaved changes?');
 ```
 
-## App-weite Konfiguration
+## App-wide configuration
 
 ```ts
 bootstrapApplication(App, {
@@ -112,42 +112,42 @@ bootstrapApplication(App, {
       position: 'sticky-bottom',
       saveShortcut: true,
       labels: {
-        save: 'Save',
-        discard: 'Discard',
-        message: (count) => `${count} unsaved change${count === 1 ? '' : 's'}`,
+        save: 'Apply',
+        discard: 'Reset',
+        message: (count) => `${count} pending change${count === 1 ? '' : 's'}`,
       },
     }),
   ],
 });
 ```
 
-`provideFormChangeBar()` funktioniert auch in `providers` einer Route oder Komponente. Inputs überschreiben die Konfiguration pro Instanz.
+`provideFormChangeBar()` also works in the `providers` of a route or component. Inputs override the configuration per instance.
 
-## Eigene Templates
+## Custom templates
 
 ```html
 <fcb-form-change-bar [form]="form" (save)="save($event)">
-  <!-- Ersetzt den Text -->
+  <!-- Replaces the text -->
   <ng-template fcbChangeBarMessage let-count let-paths="paths">
-    <strong>{{ count }} geändert:</strong> {{ paths.join(', ') }}
+    <strong>{{ count }} changed:</strong> {{ paths.join(', ') }}
   </ng-template>
 
-  <!-- Ersetzt die Buttons, z. B. durch eigene Button-Komponenten -->
+  <!-- Replaces the buttons, e.g. with your own button components -->
   <ng-template fcbChangeBarActions let-save="save" let-discard="discard" let-saving="saving">
-    <my-button variant="ghost" (click)="discard()">Zurücksetzen</my-button>
-    <my-button [loading]="saving" (click)="save()">Übernehmen</my-button>
+    <my-button variant="ghost" (click)="discard()">Reset</my-button>
+    <my-button [loading]="saving" (click)="save()">Apply</my-button>
   </ng-template>
 
-  <!-- Freier Inhalt landet zwischen Text und Buttons -->
-  <a href="/hilfe">Hilfe</a>
+  <!-- Any other content is placed between the text and the buttons -->
+  <a href="/help">Help</a>
 </fcb-form-change-bar>
 ```
 
-Kontext beider Templates: `$implicit`/`count`, `paths`, `form`, `invalid`, `saving`, `save()`, `discard()`.
+Context of both templates: `$implicit`/`count`, `paths`, `form`, `invalid`, `saving`, `save()`, `discard()`.
 
 ## Styling
 
-Variablen auf `:root`, einem Eltern-Element oder direkt auf der Komponente setzen:
+Set the variables on `:root`, a parent element or directly on the component:
 
 ```css
 :root {
@@ -159,11 +159,11 @@ Variablen auf `:root`, einem Eltern-Element oder direkt auf der Komponente setze
 }
 ```
 
-| Variable | Standard |
+| Variable | Default |
 | --- | --- |
 | `--fcb-font` / `--fcb-font-size` | `inherit` / `0.9375rem` |
 | `--fcb-bg` / `--fcb-color` | `#1f2937` / `#f9fafb` |
-| `--fcb-border` / `--fcb-radius` / `--fcb-shadow` | `1px solid transparent` / `0.75rem` / weicher Schatten |
+| `--fcb-border` / `--fcb-radius` / `--fcb-shadow` | `1px solid transparent` / `0.75rem` / soft shadow |
 | `--fcb-padding` / `--fcb-gap` | `0.75rem 1rem` / `0.75rem` |
 | `--fcb-max-width` / `--fcb-offset` / `--fcb-z-index` | `48rem` / `1rem` / `1000` |
 | `--fcb-indicator-color` / `--fcb-hint-color` | `#fbbf24` / `#fca5a5` |
@@ -172,15 +172,15 @@ Variablen auf `:root`, einem Eltern-Element oder direkt auf der Komponente setze
 | `--fcb-secondary-bg` / `--fcb-secondary-color` / `--fcb-secondary-border` / `--fcb-secondary-bg-hover` | `transparent` / `currentColor` / `1px solid rgb(255 255 255 / .35)` / `rgb(255 255 255 / .1)` |
 | `--fcb-focus-ring` / `--fcb-duration` | `2px solid #60a5fa` / `200ms` |
 
-Für tiefere Anpassungen stehen stabile Klassen bereit: `.fcb-form-change-bar` (Host, mit `data-state="open|closed"` und `data-position`), `.fcb-bar`, `.fcb-bar__message`, `.fcb-bar__indicator`, `.fcb-bar__text`, `.fcb-bar__hint`, `.fcb-bar__actions`, `.fcb-button`, `.fcb-button--primary`, `.fcb-button--secondary`. Alle Standard-Styles stehen in `:where()` – eine einfache Regel wie `.fcb-bar { border-radius: 0 }` reicht zum Überschreiben, ohne `::ng-deep` oder `!important`.
+For deeper customization there are stable class names: `.fcb-form-change-bar` (host, with `data-state="open|closed"` and `data-position`), `.fcb-bar`, `.fcb-bar__message`, `.fcb-bar__indicator`, `.fcb-bar__text`, `.fcb-bar__hint`, `.fcb-bar__actions`, `.fcb-button`, `.fcb-button--primary`, `.fcb-button--secondary`. All default styles are wrapped in `:where()` – a simple rule like `.fcb-bar { border-radius: 0 }` is enough to override them, without `::ng-deep` or `!important`.
 
-## Entwicklung
+## Development
 
 ```bash
-npm test    # Tests für Komponente und Demo (Vitest)
+npm test    # tests for the component and the demo (Vitest)
 npm run build
 ```
 
-## Lizenz
+## License
 
 MIT

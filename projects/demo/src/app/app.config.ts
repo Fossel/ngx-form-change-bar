@@ -4,7 +4,7 @@ import { provideFormChangeBar } from 'ngx-form-change-bar';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    // App-weite Standardwerte für alle Änderungsleisten.
+    // App-wide defaults for all change bars.
     provideFormChangeBar({ saveShortcut: true, warnOnLeave: true }),
   ],
 };

@@ -1,12 +1,12 @@
 /**
- * Kleine, abhängigkeitsfreie Helfer, um zwei Formularwerte zu vergleichen.
+ * Small, dependency-free helpers to compare two form values.
  *
- * Gezählt werden geänderte "Blätter" (primitive Werte). Tippt jemand einen Wert
- * zurück auf den Ausgangswert, zählt das Feld nicht mehr als geändert –
- * anders als `control.dirty`, das dauerhaft `true` bleibt.
+ * Changed "leaves" (primitive values) are counted. If someone types a value
+ * back to its original, the field no longer counts as changed, unlike
+ * `control.dirty`, which stays `true`.
  */
 
-/** Ein Pfad zu einem geänderten Wert, z. B. `address.city` oder `tags.2`. */
+/** A path to a changed value, e.g. `address.city` or `tags.2`. */
 export type ChangePath = string;
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -17,7 +17,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-/** Vergleicht zwei Werte strukturell (Objekte, Arrays, Datum, Primitive). */
+/** Compares two values structurally (objects, arrays, dates, primitives). */
 export function isEqualValue(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) {
     return true;
@@ -42,8 +42,8 @@ export function isEqualValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Liefert die Pfade aller Werte, die sich zwischen `baseline` und `current` unterscheiden.
- * Neue oder entfernte Einträge (z. B. in einem FormArray) zählen je als eine Änderung.
+ * Returns the paths of all values that differ between `baseline` and `current`.
+ * Added or removed entries (e.g. in a FormArray) count as one change each.
  */
 export function diffPaths(baseline: unknown, current: unknown, prefix = ''): ChangePath[] {
   if (isEqualValue(baseline, current)) {
@@ -75,7 +75,7 @@ export function diffPaths(baseline: unknown, current: unknown, prefix = ''): Cha
   return paths;
 }
 
-/** Tiefe Kopie für Formularwerte (structuredClone, mit Fallback). */
+/** Deep copy for form values (structuredClone, with fallback). */
 export function cloneValue<T>(value: T): T {
   try {
     return structuredClone(value);

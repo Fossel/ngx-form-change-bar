@@ -1,49 +1,45 @@
 import { InjectionToken, Provider } from '@angular/core';
 
-/** Wo die Leiste erscheint. */
+/** Where the bar appears. */
 export type FormChangeBarPosition = 'bottom' | 'top' | 'sticky-bottom' | 'sticky-top' | 'inline';
 
-/** Alle Texte der Leiste – überschreibbar für eigene Sprachen/Wording. */
+/** All texts of the bar, overridable for other languages or wording. */
 export interface FormChangeBarLabels {
-  /** Text abhängig von der Anzahl Änderungen. Ohne Zähler wird `count` = 0 übergeben. */
+  /** Text depending on the number of changes. Without the counter, `count` is 0. */
   message: (count: number) => string;
   save: string;
   saving: string;
   discard: string;
-  /** Hinweis, wenn beim Speichern noch ungültige Felder existieren. */
+  /** Hint shown when saving while fields are still invalid. */
   invalid: string;
-  /** Zugänglicher Name der Leiste (aria-label der Region). */
+  /** Accessible name of the bar (aria-label of the region). */
   regionLabel: string;
 }
 
-/** App-weite Standardwerte. Jeder Wert kann per Input pro Instanz überschrieben werden. */
+/** App-wide defaults. Every value can be overridden per instance via inputs. */
 export interface FormChangeBarConfig {
   position: FormChangeBarPosition;
   labels: FormChangeBarLabels;
   showCount: boolean;
   showDiscard: boolean;
-  /** Beim Speichern ungültiger Formulare: alle Felder als touched markieren und nicht `save` auslösen. */
+  /** When saving an invalid form: mark all fields as touched and do not emit `save`. */
   blockSaveWhenInvalid: boolean;
-  /** Strg/⌘ + S löst Speichern aus, solange Änderungen vorhanden sind. */
+  /** Ctrl/⌘ + S triggers save while there are changes. */
   saveShortcut: boolean;
-  /** Browser-Warnung beim Verlassen/Neuladen der Seite mit ungespeicherten Änderungen. */
+  /** Browser warning when leaving or reloading the page with unsaved changes. */
   warnOnLeave: boolean;
-  /** `getRawValue()` statt `value` vergleichen, also deaktivierte Felder mitzählen. */
+  /** Compare `getRawValue()` instead of `value`, i.e. include disabled fields. */
   includeDisabled: boolean;
 }
 
 export const DEFAULT_FORM_CHANGE_BAR_LABELS: FormChangeBarLabels = {
   message: (count) =>
-    count === 0
-      ? 'Ungespeicherte Änderungen'
-      : count === 1
-        ? '1 ungespeicherte Änderung'
-        : `${count} ungespeicherte Änderungen`,
-  save: 'Speichern',
-  saving: 'Speichert …',
-  discard: 'Verwerfen',
-  invalid: 'Bitte prüfe die markierten Felder.',
-  regionLabel: 'Ungespeicherte Änderungen',
+    count === 0 ? 'Unsaved changes' : count === 1 ? '1 unsaved change' : `${count} unsaved changes`,
+  save: 'Save',
+  saving: 'Saving …',
+  discard: 'Discard',
+  invalid: 'Please check the highlighted fields.',
+  regionLabel: 'Unsaved changes',
 };
 
 export const DEFAULT_FORM_CHANGE_BAR_CONFIG: FormChangeBarConfig = {
@@ -65,16 +61,16 @@ export const FORM_CHANGE_BAR_CONFIG = new InjectionToken<FormChangeBarConfig>(
   },
 );
 
-/** Teilweise Konfiguration – Labels dürfen ebenfalls teilweise überschrieben werden. */
+/** Partial configuration; labels may be partially overridden as well. */
 export type FormChangeBarConfigOverrides = Partial<Omit<FormChangeBarConfig, 'labels'>> & {
   labels?: Partial<FormChangeBarLabels>;
 };
 
 /**
- * Setzt app-weite (oder pro Route/Komponente gültige) Standardwerte.
+ * Sets app-wide defaults (or per route/component).
  *
  * ```ts
- * providers: [provideFormChangeBar({ position: 'sticky-bottom', labels: { save: 'Übernehmen' } })]
+ * providers: [provideFormChangeBar({ position: 'sticky-bottom', labels: { save: 'Apply' } })]
  * ```
  */
 export function provideFormChangeBar(overrides: FormChangeBarConfigOverrides = {}): Provider {

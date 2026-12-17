@@ -10,7 +10,7 @@
   "exports": {
     ".": "./src/public-api.ts"
   },
-  "description": "Angular-Leiste für ungespeicherte Formularänderungen – konfigurierbar, stylebar, ohne Abhängigkeiten.",
+  "description": "Angular bar for unsaved form changes – configurable, styleable, no dependencies.",
   "license": "MIT",
   "keywords": [
     "angular",

@@ -1,36 +1,36 @@
 /*
  * Form Change Bar – Styles
  *
- * Anpassen über CSS Custom Properties (auf :root, einem Eltern-Element oder
- * direkt auf <fcb-form-change-bar>). Alle Selektoren nutzen :where() und haben
- * damit Spezifität 0 – eigene Regeln wie `.fcb-bar { … }` gewinnen immer.
+ * Customize via CSS custom properties (on :root, a parent element or directly
+ * on <fcb-form-change-bar>). All selectors use :where() and therefore have
+ * specificity 0 – your own rules such as `.fcb-bar { … }` always win.
  *
- * --fcb-font               Schrift                         (inherit)
- * --fcb-font-size          Schriftgröße                    (0.9375rem)
- * --fcb-bg                 Hintergrund der Leiste          (#1f2937)
- * --fcb-color              Textfarbe                       (#f9fafb)
- * --fcb-border             Rahmen                          (1px solid transparent)
- * --fcb-radius             Eckenradius                     (0.75rem)
- * --fcb-shadow             Schatten
- * --fcb-padding            Innenabstand                    (0.75rem 1rem)
- * --fcb-gap                Abstand zwischen Elementen      (0.75rem)
- * --fcb-max-width          Maximale Breite                 (48rem)
- * --fcb-offset             Abstand zum Viewport-Rand       (1rem)
- * --fcb-z-index            Stapelreihenfolge               (1000)
- * --fcb-indicator-color    Punkt vor dem Text              (#fbbf24)
- * --fcb-hint-color         Farbe des Hinweises bei Fehlern (#fca5a5)
- * --fcb-button-radius      Eckenradius der Buttons         (0.5rem)
- * --fcb-button-padding     Innenabstand der Buttons        (0.5rem 1rem)
- * --fcb-button-font-weight Schriftstärke der Buttons       (600)
- * --fcb-primary-bg         Speichern: Hintergrund          (#f9fafb)
- * --fcb-primary-color      Speichern: Text                 (#111827)
- * --fcb-primary-bg-hover   Speichern: Hover                (#e5e7eb)
- * --fcb-secondary-bg       Verwerfen: Hintergrund          (transparent)
- * --fcb-secondary-color    Verwerfen: Text                 (currentColor)
- * --fcb-secondary-border   Verwerfen: Rahmen               (1px solid rgb(255 255 255 / 0.35))
- * --fcb-secondary-bg-hover Verwerfen: Hover                (rgb(255 255 255 / 0.1))
- * --fcb-focus-ring         Fokus-Rahmen                    (2px solid #60a5fa)
- * --fcb-duration           Dauer der Ein-/Ausblendung      (200ms)
+ * --fcb-font               Font family                     (inherit)
+ * --fcb-font-size          Font size                       (0.9375rem)
+ * --fcb-bg                 Bar background                  (#1f2937)
+ * --fcb-color              Text color                      (#f9fafb)
+ * --fcb-border             Border                          (1px solid transparent)
+ * --fcb-radius             Border radius                   (0.75rem)
+ * --fcb-shadow             Box shadow
+ * --fcb-padding            Padding                         (0.75rem 1rem)
+ * --fcb-gap                Gap between elements            (0.75rem)
+ * --fcb-max-width          Maximum width                   (48rem)
+ * --fcb-offset             Distance to the viewport edge   (1rem)
+ * --fcb-z-index            Stacking order                  (1000)
+ * --fcb-indicator-color    Dot in front of the text        (#fbbf24)
+ * --fcb-hint-color         Color of the validation hint    (#fca5a5)
+ * --fcb-button-radius      Button border radius            (0.5rem)
+ * --fcb-button-padding     Button padding                  (0.5rem 1rem)
+ * --fcb-button-font-weight Button font weight              (600)
+ * --fcb-primary-bg         Save: background                (#f9fafb)
+ * --fcb-primary-color      Save: text                      (#111827)
+ * --fcb-primary-bg-hover   Save: hover                     (#e5e7eb)
+ * --fcb-secondary-bg       Discard: background             (transparent)
+ * --fcb-secondary-color    Discard: text                   (currentColor)
+ * --fcb-secondary-border   Discard: border                 (1px solid rgb(255 255 255 / 0.35))
+ * --fcb-secondary-bg-hover Discard: hover                  (rgb(255 255 255 / 0.1))
+ * --fcb-focus-ring         Focus ring                      (2px solid #60a5fa)
+ * --fcb-duration           Show/hide transition duration   (200ms)
  */
 
 :where(.fcb-form-change-bar) {
@@ -49,7 +49,7 @@
   border: 0;
 }
 
-/* ------------------------------------------------------------------ Leiste */
+/* ------------------------------------------------------------------- Bar */
 
 :where(.fcb-form-change-bar) :where(.fcb-bar) {
   box-sizing: border-box;
@@ -77,7 +77,7 @@
     display var(--fcb-duration, 200ms) allow-discrete;
 }
 
-/* Geschlossen: aus Layout, Tab-Reihenfolge und Accessibility-Tree entfernt. */
+/* Closed: removed from layout, tab order and accessibility tree. */
 :where(.fcb-form-change-bar[data-state='closed']) :where(.fcb-bar) {
   display: none;
   opacity: 0;
@@ -90,7 +90,7 @@
   }
 }
 
-/* -------------------------------------------------------------- Positionen */
+/* --------------------------------------------------------------- Positions */
 
 :where(.fcb-form-change-bar[data-position='bottom'], .fcb-form-change-bar[data-position='top'])
   :where(.fcb-bar) {
@@ -129,7 +129,7 @@
   --_fcb-enter-offset: -0.5rem;
 }
 
-/* --------------------------------------------------------------- Inhalt */
+/* -------------------------------------------------------------- Content */
 
 :where(.fcb-form-change-bar) :where(.fcb-bar__message) {
   display: flex;
@@ -222,7 +222,7 @@
   }
 }
 
-/* Windows-Kontrastmodus: Buttons klar abgrenzen. */
+/* Windows high contrast mode: clearly outline the buttons. */
 @media (forced-colors: active) {
   :where(.fcb-form-change-bar) :where(.fcb-bar, .fcb-button) {
     border: 1px solid CanvasText;

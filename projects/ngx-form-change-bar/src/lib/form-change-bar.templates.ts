@@ -2,7 +2,7 @@ import { Directive, inject, TemplateRef } from '@angular/core';
 import { AbstractControl } from '@angular/forms';
 import { ChangePath } from './form-diff';
 
-/** Kontext für eigene Templates. `$implicit` ist die Anzahl der Änderungen. */
+/** Context for custom templates. `$implicit` is the number of changes. */
 export interface FormChangeBarContext {
   $implicit: number;
   count: number;
@@ -15,10 +15,10 @@ export interface FormChangeBarContext {
 }
 
 /**
- * Ersetzt den Text der Leiste.
+ * Replaces the text of the bar.
  *
  * ```html
- * <ng-template fcbChangeBarMessage let-count>{{ count }} Felder geändert</ng-template>
+ * <ng-template fcbChangeBarMessage let-count>{{ count }} fields changed</ng-template>
  * ```
  */
 @Directive({ selector: 'ng-template[fcbChangeBarMessage]' })
@@ -34,11 +34,11 @@ export class FormChangeBarMessage {
 }
 
 /**
- * Ersetzt die Buttons der Leiste komplett (z. B. für eigene Button-Komponenten).
+ * Replaces the buttons of the bar entirely (e.g. with your own button components).
  *
  * ```html
  * <ng-template fcbChangeBarActions let-save="save" let-discard="discard">
- *   <my-button (click)="discard()">Zurück</my-button>
+ *   <my-button (click)="discard()">Back</my-button>
  *   <my-button (click)="save()">OK</my-button>
  * </ng-template>
  * ```
