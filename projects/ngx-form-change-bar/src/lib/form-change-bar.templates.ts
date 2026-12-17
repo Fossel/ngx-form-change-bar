@@ -1,5 +1,5 @@
 import { Directive, inject, TemplateRef } from '@angular/core';
-import { AbstractControl } from '@angular/forms';
+import type { FormChangeBarForm } from './form-adapter';
 import { ChangePath } from './form-diff';
 
 /** Context for custom templates. `$implicit` is the number of changes. */
@@ -7,7 +7,7 @@ export interface FormChangeBarContext {
   $implicit: number;
   count: number;
   paths: readonly ChangePath[];
-  form: AbstractControl | null;
+  form: FormChangeBarForm | null;
   invalid: boolean;
   saving: boolean;
   save: () => void;

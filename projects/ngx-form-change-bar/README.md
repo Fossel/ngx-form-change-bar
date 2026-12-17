@@ -6,6 +6,7 @@ An Angular component that appears as soon as a form has unsaved changes – with
 - **Change list:** the count in the bar opens a list of all changes (*before* → *after*), each with its own "Revert".
 - **Undo/redo** for the whole form (optionally <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd>). Discarding can be undone, too.
 - **Leave protection:** a router guard shows a dialog listing what would be lost – *Stay here*, *Save and continue* or *Leave*.
+- **Signal Forms and Reactive Forms:** pass a `form(signal(model))` or a `FormGroup` – everything works the same with both.
 - **Counts real changes:** if a user types a value back to its original, it no longer counts (unlike `form.dirty`).
 - **No dependencies** besides `@angular/core`, `@angular/common` and `@angular/forms` (not even the router).
 - **Styleable** via CSS custom properties and stable class names; **configurable** via inputs, `provideFormChangeBar()` and your own `ng-template`s.
@@ -32,7 +33,10 @@ npm run build   # creates dist/ngx-form-change-bar
 
 ## Usage
 
+The examples use **Signal Forms** (`@angular/forms/signals`, stable since Angular 22). **Reactive Forms** work the same way, see [below](#reactive-forms).
+
 ```ts
+import { form, FormField, required } from '@angular/forms/signals';
 import {
   ChangedField,
   FieldChange,
@@ -42,11 +46,12 @@ import {
 } from 'ngx-form-change-bar';
 
 @Component({
-  imports: [ReactiveFormsModule, FormChangeBar, FieldChange, ChangedField],
+  imports: [FormField, FormChangeBar, FieldChange, ChangedField],
   templateUrl: './product-editor.html',
 })
 export class ProductEditor implements HasFormChangeBar {
-  readonly form = new FormGroup({ name: new FormControl(''), price: new FormControl('') });
+  readonly model = signal({ name: '', price: '' });
+  readonly productForm = form(this.model, (p) => required(p.name));
   readonly saving = signal(false);
   readonly bar = viewChild.required(FormChangeBar);
 
@@ -65,16 +70,16 @@ export class ProductEditor implements HasFormChangeBar {
 ```
 
 ```html
-<form [formGroup]="form">
+<form novalidate>
   <div class="field" [fcbChangedField]="bar" path="price">
     <label for="price">Price</label>
     <fcb-field-change [bar]="bar" path="price" />
-    <input id="price" formControlName="price" />
+    <input id="price" [formField]="productForm.price" />
   </div>
 
   <fcb-form-change-bar
     #bar="fcbFormChangeBar"
-    [form]="form"
+    [form]="productForm"
     [fieldLabels]="{ name: 'Name', price: 'Price' }"
     [saving]="saving()"
     (save)="save($event)"
@@ -87,12 +92,31 @@ export class ProductEditor implements HasFormChangeBar {
 { path: 'product', component: ProductEditor, canDeactivate: [unsavedChangesGuard] }
 ```
 
+### Reactive Forms
+
+Pass the `FormGroup` (or `FormArray`/`FormControl`) instead – nothing else changes:
+
+```ts
+readonly form = new FormGroup({ name: new FormControl(''), price: new FormControl('') });
+```
+
+```html
+<form [formGroup]="form">
+  <div class="field" [fcbChangedField]="bar" path="price">
+    <label for="price">Price</label>
+    <fcb-field-change [bar]="bar" path="price" />
+    <input id="price" formControlName="price" />
+  </div>
+  <fcb-form-change-bar #bar="fcbFormChangeBar" [form]="form" (save)="save($event)" />
+</form>
+```
+
 ### How changes are counted
 
 - When `[form]` is set, the current value is stored as the **baseline**.
 - Every value (leaf) that differs from the baseline counts as one change. Added or removed FormArray entries count once each.
-- A **pristine** form never has changes. If you fill it programmatically (`patchValue` after loading, `reset(data)`), that value automatically becomes the new baseline (and the history is cleared).
-- For programmatic changes that *should* count (e.g. "add entry"), call `form.markAsDirty()` first.
+- Only user edits count: a form that is not `dirty` never has changes. If you fill it programmatically (Signal Forms: `model.set(data)`; Reactive Forms: `patchValue` or `reset(data)`), that value automatically becomes the new baseline (and the history is cleared).
+- For programmatic changes that *should* count (e.g. "add entry"), mark the form as dirty first (`productForm().markAsDirty()` or `form.markAsDirty()`).
 - After saving, call `event.complete()` or `bar.markAsSaved()`.
 
 ## `fcb-form-change-bar`
@@ -101,8 +125,8 @@ export class ProductEditor implements HasFormChangeBar {
 
 | Input | Type | Default | Description |
 | --- | --- | --- | --- |
-| `form` | `AbstractControl \| null` | `null` | The form to watch. |
-| `changes` | `number \| null` | `null` | Manual mode without `form` (e.g. for Signal Forms): number of changes. |
+| `form` | Signal Form \| `AbstractControl` \| `null` | `null` | The form to watch: `form(signal(model))` or a `FormGroup`/`FormArray`/`FormControl`. |
+| `changes` | `number \| null` | `null` | Manual mode without `form` (e.g. for template-driven forms or your own state): number of changes. |
 | `position` | `'bottom' \| 'top' \| 'sticky-bottom' \| 'sticky-top' \| 'inline'` | `'bottom'` | Fixed to the viewport, sticky inside its container, or in the normal flow. |
 | `fieldLabels` | `Record<string, string>` | `{}` | Field names per control path for the change list and the leave dialog. |
 | `formatValue` | `(value, path, labels) => string` | see `defaultFormatValue` | Display text of values, e.g. `28` → `28 €`. |
@@ -119,7 +143,7 @@ export class ProductEditor implements HasFormChangeBar {
 | `saving` | `boolean` | `false` | Disables the buttons and shows "Saving …". |
 | `saveShortcut` | `boolean` | `false` | <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> saves. |
 | `warnOnLeave` | `boolean` | `false` | Browser warning when closing or reloading the tab. |
-| `includeDisabled` | `boolean` | `false` | Also compare disabled fields (`getRawValue()`). |
+| `includeDisabled` | `boolean` | `false` | Reactive Forms: also compare disabled fields (`getRawValue()`). Signal Forms always compare the whole model. |
 | `focusTarget` | `HTMLElement \| string \| null` | `null` | Focus target when the buttons disappear after save/discard. Default: the surrounding `<form>`. |
 
 ### Outputs
@@ -127,7 +151,7 @@ export class ProductEditor implements HasFormChangeBar {
 | Output | Event | Description |
 | --- | --- | --- |
 | `save` | `{ value, form, paths, changes, complete() }` | "Save" was clicked (or the shortcut used). `changes` is the same as `changeList()`. |
-| `discard` | `{ baseline, form, preventDefault() }` | Before the reset. `preventDefault()` skips `form.reset(baseline)`. **FormArrays:** `reset()` neither adds nor removes entries – rebuild the array to match `baseline` and call `form.reset(baseline)` yourself. If the reset fails, the bar stays open and a warning is logged. |
+| `discard` | `{ baseline, form, preventDefault() }` | Before the reset. `preventDefault()` skips the reset. **Reactive FormArrays:** `reset()` neither adds nor removes entries – rebuild the array to match `baseline` and call `form.reset(baseline)` yourself. If the reset fails, the bar stays open and a warning is logged. |
 
 ### Public API (`#bar="fcbFormChangeBar"`)
 

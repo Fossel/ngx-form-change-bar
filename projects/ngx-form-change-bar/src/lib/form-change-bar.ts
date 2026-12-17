@@ -20,7 +20,6 @@ import {
   viewChild,
   ViewEncapsulation,
 } from '@angular/core';
-import { AbstractControl } from '@angular/forms';
 import {
   FORM_CHANGE_BAR_CONFIG,
   FormChangeBarFormatter,
@@ -32,6 +31,7 @@ import {
   FormChangeBarContext,
   FormChangeBarMessage,
 } from './form-change-bar.templates';
+import { createFormAdapter, FormAdapter, FormChangeBarForm } from './form-adapter';
 import { ChangePath, cloneValue, diffPaths, isEqualValue, valueAt } from './form-diff';
 
 /** One entry of `changeList()`: what changed, from what to what. */
@@ -47,7 +47,7 @@ export interface FormChange {
 export interface FormChangeBarSaveEvent<T = unknown> {
   /** Current form value (`null` without a form). */
   value: T;
-  form: AbstractControl | null;
+  form: FormChangeBarForm | null;
   /** Changed paths relative to the baseline. */
   paths: readonly ChangePath[];
   /** All changes with before/after – e.g. for a PATCH request or an audit log. */
@@ -60,7 +60,7 @@ export interface FormChangeBarSaveEvent<T = unknown> {
 export interface FormChangeBarDiscardEvent<T = unknown> {
   /** Baseline the form is reset to. */
   baseline: T;
-  form: AbstractControl | null;
+  form: FormChangeBarForm | null;
   /** Prevents the automatic `form.reset(baseline)`, e.g. to rebuild FormArrays yourself. */
   preventDefault: () => void;
 }
@@ -105,11 +105,11 @@ export class FormChangeBar {
 
   // ---------------------------------------------------------------- Inputs
 
-  /** The form to watch (FormGroup, FormArray or FormControl). */
-  readonly form = input<AbstractControl | null>(null);
+  /** The form to watch: a Signal Form (`form(signal(model))`) or a Reactive Form. */
+  readonly form = input<FormChangeBarForm | null>(null);
   /**
    * Manual mode without `form`: set the number of changes from outside
-   * (e.g. for Signal Forms or custom state). `> 0` shows the bar.
+   * (e.g. for template-driven forms or custom state). `> 0` shows the bar.
    */
   readonly changes = input<number | null>(null);
   readonly position = input<FormChangeBarPosition>(this.config.position);
@@ -160,6 +160,11 @@ export class FormChangeBar {
     dialogTitle: `fcb-dialog-title-${nextId}`,
     dialogText: `fcb-dialog-text-${nextId++}`,
   };
+
+  /** Bridge to Signal Forms or Reactive Forms. */
+  private readonly adapter = computed<FormAdapter | null>(() =>
+    createFormAdapter(this.form(), () => untracked(() => this.includeDisabled())),
+  );
 
   private readonly baseline = signal<unknown>(null);
   private readonly current = signal<unknown>(null);
@@ -235,18 +240,18 @@ export class FormChangeBar {
   constructor() {
     // For every new `form` input: capture the baseline and subscribe to events.
     effect((onCleanup) => {
-      const form = this.form();
+      const form = this.adapter();
       if (!form) {
         return;
       }
       untracked(() => {
-        this.baseline.set(cloneValue(this.read(form)));
+        this.baseline.set(cloneValue(form.read()));
         this.past.set([]);
         this.future.set([]);
         this.sync(form);
       });
-      const sub = form.events.subscribe(() => this.sync(form));
-      onCleanup(() => sub.unsubscribe());
+      // Signal Forms are watched with an effect, which must not be created inside this one.
+      onCleanup(untracked(() => form.watch(() => this.sync(form), this.injector)));
     });
 
     // Hide the invalid-fields hint once the form is valid or the bar disappears.
@@ -350,14 +355,17 @@ export class FormChangeBar {
    * possible (unknown path, or a FormArray whose length changed).
    */
   resetField(path: ChangePath): boolean {
-    const form = this.form();
-    const control = form?.get(path);
-    if (!form || !control || this.saving()) {
+    const form = this.adapter();
+    if (!form || this.saving()) {
       return false;
     }
     this.lastEdit = { path: '', time: 0 };
     try {
-      control.setValue(cloneValue(this.baselineAt(path)) as never);
+      if (!form.setFieldValue(path, cloneValue(this.baselineAt(path)))) {
+        return false;
+      }
+      // Record the step right away – Signal Forms report changes asynchronously.
+      this.sync(form);
     } catch {
       if (isDevMode()) {
         console.warn(
@@ -380,10 +388,10 @@ export class FormChangeBar {
    * Marks the form as `pristine` and clears the history.
    */
   markAsSaved(): void {
-    const form = this.form();
+    const form = this.adapter();
     const hadFocus = this.containsFocus();
     if (form) {
-      this.baseline.set(cloneValue(this.read(form)));
+      this.baseline.set(cloneValue(form.read()));
       this.past.set([]);
       this.future.set([]);
       form.markAsPristine();
@@ -402,16 +410,16 @@ export class FormChangeBar {
     if (this.saving()) {
       return false;
     }
-    const form = this.form();
-    if (form && this.blockSaveWhenInvalid() && form.invalid) {
+    const form = this.adapter();
+    if (form && this.blockSaveWhenInvalid() && form.isInvalid()) {
       form.markAllAsTouched();
       this.showInvalidHint.set(true);
       return false;
     }
     this.showInvalidHint.set(false);
     this.save.emit({
-      value: form ? this.read(form) : null,
-      form,
+      value: form ? form.read() : null,
+      form: this.form(),
       paths: this.changedPaths(),
       changes: this.changeList(),
       complete: () => this.markAsSaved(),
@@ -424,16 +432,16 @@ export class FormChangeBar {
     if (this.saving()) {
       return;
     }
-    const form = this.form();
+    const form = this.adapter();
     const hadFocus = this.containsFocus();
     let prevented = false;
     const baseline = cloneValue(this.baseline());
-    const before = form ? cloneValue(this.read(form)) : null;
-    this.discard.emit({ baseline, form, preventDefault: () => (prevented = true) });
+    const before = form ? cloneValue(form.read()) : null;
+    this.discard.emit({ baseline, form: this.form(), preventDefault: () => (prevented = true) });
     if (form && !prevented) {
       const original = this.baseline();
       this.withoutHistory(() => form.reset(baseline));
-      if (!isEqualValue(this.read(form), original)) {
+      if (!isEqualValue(form.read(), original)) {
         // reset() neither adds nor removes FormArray entries. Instead of silently
         // adopting the wrong value as the baseline, keep the bar open.
         this.baseline.set(original);
@@ -469,7 +477,7 @@ export class FormChangeBar {
 
   /** Goes one step back in the history. */
   undo(): void {
-    const form = this.form();
+    const form = this.adapter();
     const past = this.past();
     if (!form || !past.length || this.saving()) {
       return;
@@ -483,7 +491,7 @@ export class FormChangeBar {
 
   /** Goes one step forward in the history. */
   redo(): void {
-    const form = this.form();
+    const form = this.adapter();
     const future = this.future();
     if (!form || !future.length || this.saving()) {
       return;
@@ -529,7 +537,7 @@ export class FormChangeBar {
     if (choice === 'stay') {
       this.resolveLeave(false);
     } else if (choice === 'leave') {
-      const form = this.form();
+      const form = this.adapter();
       if (form) {
         this.withoutHistory(() => {
           form.reset(cloneValue(this.baseline()));
@@ -598,14 +606,11 @@ export class FormChangeBar {
     }
   }
 
-  private read(form: AbstractControl): unknown {
-    return this.includeDisabled() ? form.getRawValue() : form.value;
-  }
-
-  private sync(form: AbstractControl): void {
-    const value = this.read(form);
+  private sync(form: FormAdapter): void {
+    const value = form.read();
     const previous = this.current();
-    if (form.pristine) {
+    const pristine = form.isPristine();
+    if (pristine) {
       // A pristine form has no changes by definition. If it is filled
       // programmatically (patchValue after an HTTP load, reset(data)), that
       // value becomes the new baseline – and the old history no longer applies.
@@ -618,8 +623,8 @@ export class FormChangeBar {
       this.record(previous, value);
     }
     this.current.set(value);
-    this.pristine.set(form.pristine);
-    this.invalid.set(form.invalid);
+    this.pristine.set(pristine);
+    this.invalid.set(form.isInvalid());
   }
 
   /** Adds a history step for a user edit; quick edits of the same field are merged. */
@@ -643,12 +648,12 @@ export class FormChangeBar {
     this.lastEdit = { path, time: now };
   }
 
-  private apply(form: AbstractControl, value: unknown): boolean {
+  private apply(form: FormAdapter, value: unknown): boolean {
     let ok = true;
     this.withoutHistory(() => {
       try {
         form.markAsDirty();
-        form.setValue(cloneValue(value) as never);
+        form.setValue(cloneValue(value));
       } catch {
         ok = false;
         if (isDevMode()) {
@@ -658,7 +663,7 @@ export class FormChangeBar {
           );
         }
       }
-      if (ok && isEqualValue(this.read(form), this.baseline())) {
+      if (ok && isEqualValue(form.read(), this.baseline())) {
         form.markAsPristine();
       }
       this.sync(form);

@@ -1,12 +1,12 @@
 <main class="edit">
   <section class="show" aria-label="Preview">
-    <h2>{{ preview().name || 'Untitled' }}</h2>
-    <p>{{ preview().price }} €{{ preview().visible ? '' : ', hidden in the shop' }}</p>
+    <h2>{{ model().name || 'Untitled' }}</h2>
+    <p>{{ model().price }} €{{ model().visible ? '' : ', hidden in the shop' }}</p>
     <svg
       viewBox="0 0 400 360"
       role="img"
-      [attr.aria-label]="'Mug with ' + preview().glaze + ' glaze'"
-      [style.opacity]="preview().visible ? 1 : 0.4"
+      [attr.aria-label]="'Mug with ' + model().glaze + ' glaze'"
+      [style.opacity]="model().visible ? 1 : 0.4"
     >
       <ellipse cx="190" cy="322" rx="150" ry="16" fill="#d59c12" />
       <path
@@ -15,7 +15,7 @@
       />
       <path
         d="M286 122c74-14 92 34 78 78-5 16-13 28-24 37l-26-23c8-5 13-12 16-20 8-28-8-46-48-38z"
-        [attr.fill]="glazes[preview().glaze]"
+        [attr.fill]="glazes[model().glaze]"
       />
       <path
         d="M76 66h224c2 92-4 178-28 246-4 10-12 12-22 12H126c-10 0-18-2-22-12C80 244 74 158 76 66z"
@@ -23,7 +23,7 @@
       />
       <path
         d="M76 66h224c1 66-1 128-12 183-14 10-24-8-40 0s-18 22-36 14-20-20-40-12-22 18-40 8-22-12-38-6C78 198 75 134 76 66z"
-        [attr.fill]="glazes[preview().glaze]"
+        [attr.fill]="glazes[model().glaze]"
       />
       <path
         d="M252 66h48c2 92-4 178-28 246-4 10-12 12-22 12h-24c20-70 28-160 26-258z"
@@ -43,7 +43,7 @@
     </svg>
   </section>
 
-  <form [formGroup]="form" autocomplete="off" novalidate>
+  <form autocomplete="off" novalidate (submit)="$event.preventDefault()">
     <h1>Edit product</h1>
     <p class="lead">Change something. Changed fields are highlighted, the bar below keeps count.</p>
 
@@ -55,7 +55,7 @@
       <input
         type="text"
         id="name"
-        formControlName="name"
+        [formField]="productForm.name"
         aria-required="true"
         [attr.aria-invalid]="hasError('name')"
         [attr.aria-describedby]="(hasError('name') ? 'name-error ' : '') + 'name-change'"
@@ -75,7 +75,7 @@
           type="text"
           inputmode="decimal"
           id="price"
-          formControlName="price"
+          [formField]="productForm.price"
           aria-required="true"
           [attr.aria-invalid]="hasError('price')"
           [attr.aria-describedby]="(hasError('price') ? 'price-error ' : '') + 'price-change'"
@@ -93,7 +93,7 @@
           type="text"
           inputmode="numeric"
           id="stock"
-          formControlName="stock"
+          [formField]="productForm.stock"
           [attr.aria-invalid]="hasError('stock')"
           [attr.aria-describedby]="(hasError('stock') ? 'stock-error ' : '') + 'stock-change'"
         />
@@ -118,7 +118,7 @@
       <div class="swatches">
         @for (glaze of glazeNames; track glaze) {
           <label>
-            <input type="radio" formControlName="glaze" [value]="glaze" />
+            <input type="radio" [formField]="productForm.glaze" [value]="glaze" />
             <i [style.background]="glazes[glaze]" aria-hidden="true"></i>
             {{ glaze }}
           </label>
@@ -131,7 +131,7 @@
         <label for="shipping">Shipping</label>
         <fcb-field-change id="shipping-change" [bar]="bar" path="shipping" />
       </div>
-      <select id="shipping" formControlName="shipping" aria-describedby="shipping-change">
+      <select id="shipping" [formField]="productForm.shipping" aria-describedby="shipping-change">
         @for (option of shippingOptions; track option) {
           <option [value]="option">{{ option }}</option>
         }
@@ -151,7 +151,7 @@
       <textarea
         id="description"
         rows="3"
-        formControlName="description"
+        [formField]="productForm.description"
         aria-describedby="description-change"
       ></textarea>
     </div>
@@ -159,7 +159,11 @@
     <div class="f" [fcbChangedField]="bar" path="visible">
       <div class="top">
         <label class="check">
-          <input type="checkbox" formControlName="visible" aria-describedby="visible-change" />
+          <input
+            type="checkbox"
+            [formField]="productForm.visible"
+            aria-describedby="visible-change"
+          />
           Visible in the shop
         </label>
         <fcb-field-change id="visible-change" [bar]="bar" path="visible" />
@@ -169,7 +173,7 @@
     <fcb-form-change-bar
       #bar="fcbFormChangeBar"
       [class]="'look-' + look()"
-      [form]="form"
+      [form]="productForm"
       [fieldLabels]="fieldLabels"
       [formatValue]="formatValue"
       [saving]="saving()"
@@ -195,14 +199,22 @@
   <div>
     <h2>How you would use it</h2>
     <p>Everything shown here is configured through inputs and CSS custom properties.</p>
-    <pre><code>&lt;div [fcbChangedField]="bar" path="price"&gt;
+    <pre
+      tabindex="0"
+      role="region"
+      aria-label="Code example"
+    ><code>// Signal Forms (Reactive Forms work the same way)
+model = signal(product);
+productForm = form(this.model);
+
+&lt;div [fcbChangedField]="bar" path="price"&gt;
   &lt;label for="price"&gt;Price&lt;/label&gt;
   &lt;fcb-field-change [bar]="bar" path="price" /&gt;
-  &lt;input id="price" formControlName="price" /&gt;
+  &lt;input id="price" [formField]="productForm.price" /&gt;
 &lt;/div&gt;
 
 &lt;fcb-form-change-bar #bar="fcbFormChangeBar"
-  [form]="form"
+  [form]="productForm"
   [fieldLabels]="{{ '{' }} price: 'Price' {{ '}' }}"
   (save)="save($event)" /&gt;
 
