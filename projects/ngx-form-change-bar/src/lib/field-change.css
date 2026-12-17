@@ -5,9 +5,9 @@
  * single-class specificity, so two classes are enough to override anything.
  *
  * --fcb-field-font-size      Font size                           (0.875rem)
- * --fcb-field-link-color     Color of the "Back to …" button     (#2340d8)
- * --fcb-field-max-width      Maximum width before truncating     (65%)
- * --fcb-field-focus-ring     Focus ring                          (3px solid #2340d8)
+ * --fcb-field-link-color     Color of the "Back to …" button     (#1c34b0)
+ * --fcb-field-max-width      Maximum width (the text wraps)      (65%)
+ * --fcb-field-focus-ring     Focus ring                          (3px solid #1c34b0)
  * --fcb-field-changed-bg     Background of [fcbChangedField]     (#fff3c9)
  * --fcb-field-changed-radius Radius of [fcbChangedField]         (10px)
  */
@@ -28,11 +28,11 @@
   min-width: 0;
   min-height: 28px;
   padding: 0;
-  overflow: hidden;
   font: inherit;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--fcb-field-link-color, #2340d8);
+  text-align: end;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  color: var(--fcb-field-link-color, #1c34b0);
   background: none;
   border: 0;
   cursor: pointer;
@@ -51,15 +51,15 @@
 :where(.fcb-field-change) :is(.fcb-field-change__reset)::after {
   content: '';
   position: absolute;
-  inset: -8px 0;
+  inset: -8px -4px;
 }
 
 :where(.fcb-field-change) :is(.fcb-field-change__reset:hover) {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 :where(.fcb-field-change) :is(.fcb-field-change__reset:focus-visible) {
-  outline: var(--fcb-field-focus-ring, 3px solid #2340d8);
+  outline: var(--fcb-field-focus-ring, 3px solid #1c34b0);
   outline-offset: 2px;
 }
 

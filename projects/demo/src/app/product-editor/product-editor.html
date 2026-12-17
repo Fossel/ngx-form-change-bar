@@ -49,26 +49,57 @@
 
     <div class="f" [fcbChangedField]="bar" path="name">
       <div class="top">
-        <label for="name">Name</label>
-        <fcb-field-change [bar]="bar" path="name" />
+        <label for="name">Name (required)</label>
+        <fcb-field-change id="name-change" [bar]="bar" path="name" />
       </div>
-      <input type="text" id="name" formControlName="name" />
+      <input
+        type="text"
+        id="name"
+        formControlName="name"
+        aria-required="true"
+        [attr.aria-invalid]="hasError('name')"
+        [attr.aria-describedby]="(hasError('name') ? 'name-error ' : '') + 'name-change'"
+      />
+      @if (hasError('name')) {
+        <span class="error" id="name-error">Enter a name for the product.</span>
+      }
     </div>
 
     <div class="two">
       <div class="f" [fcbChangedField]="bar" path="price">
         <div class="top">
-          <label for="price">Price in €</label>
-          <fcb-field-change [bar]="bar" path="price" />
+          <label for="price">Price in € (required)</label>
+          <fcb-field-change id="price-change" [bar]="bar" path="price" />
         </div>
-        <input type="text" inputmode="decimal" id="price" formControlName="price" />
+        <input
+          type="text"
+          inputmode="decimal"
+          id="price"
+          formControlName="price"
+          aria-required="true"
+          [attr.aria-invalid]="hasError('price')"
+          [attr.aria-describedby]="(hasError('price') ? 'price-error ' : '') + 'price-change'"
+        />
+        @if (hasError('price')) {
+          <span class="error" id="price-error">Enter a price like 24 or 24.50.</span>
+        }
       </div>
       <div class="f" [fcbChangedField]="bar" path="stock">
         <div class="top">
           <label for="stock">Stock</label>
-          <fcb-field-change [bar]="bar" path="stock" />
+          <fcb-field-change id="stock-change" [bar]="bar" path="stock" />
         </div>
-        <input type="text" inputmode="numeric" id="stock" formControlName="stock" />
+        <input
+          type="text"
+          inputmode="numeric"
+          id="stock"
+          formControlName="stock"
+          [attr.aria-invalid]="hasError('stock')"
+          [attr.aria-describedby]="(hasError('stock') ? 'stock-error ' : '') + 'stock-change'"
+        />
+        @if (hasError('stock')) {
+          <span class="error" id="stock-error">Enter whole numbers only, like 18.</span>
+        }
       </div>
     </div>
 
@@ -76,12 +107,13 @@
       class="f"
       [fcbChangedField]="bar"
       path="glaze"
-      role="radiogroup"
+      role="group"
       aria-labelledby="glaze-label"
+      aria-describedby="glaze-change"
     >
       <div class="top">
         <span id="glaze-label">Glaze</span>
-        <fcb-field-change [bar]="bar" path="glaze" />
+        <fcb-field-change id="glaze-change" [bar]="bar" path="glaze" />
       </div>
       <div class="swatches">
         @for (glaze of glazeNames; track glaze) {
@@ -97,9 +129,9 @@
     <div class="f" [fcbChangedField]="bar" path="shipping">
       <div class="top">
         <label for="shipping">Shipping</label>
-        <fcb-field-change [bar]="bar" path="shipping" />
+        <fcb-field-change id="shipping-change" [bar]="bar" path="shipping" />
       </div>
-      <select id="shipping" formControlName="shipping">
+      <select id="shipping" formControlName="shipping" aria-describedby="shipping-change">
         @for (option of shippingOptions; track option) {
           <option [value]="option">{{ option }}</option>
         }
@@ -109,18 +141,28 @@
     <div class="f" [fcbChangedField]="bar" path="description">
       <div class="top">
         <label for="description">Description</label>
-        <fcb-field-change [bar]="bar" path="description" [showValue]="false" />
+        <fcb-field-change
+          id="description-change"
+          [bar]="bar"
+          path="description"
+          [showValue]="false"
+        />
       </div>
-      <textarea id="description" rows="3" formControlName="description"></textarea>
+      <textarea
+        id="description"
+        rows="3"
+        formControlName="description"
+        aria-describedby="description-change"
+      ></textarea>
     </div>
 
     <div class="f" [fcbChangedField]="bar" path="visible">
       <div class="top">
         <label class="check">
-          <input type="checkbox" formControlName="visible" />
+          <input type="checkbox" formControlName="visible" aria-describedby="visible-change" />
           Visible in the shop
         </label>
-        <fcb-field-change [bar]="bar" path="visible" />
+        <fcb-field-change id="visible-change" [bar]="bar" path="visible" />
       </div>
     </div>
 
@@ -136,7 +178,7 @@
   </form>
 </main>
 
-<section class="dev">
+<section class="dev" aria-label="For developers">
   <div class="looks" role="group" aria-labelledby="looks-title">
     <h2 id="looks-title">Look of the bar</h2>
     @for (option of looks; track option.id) {

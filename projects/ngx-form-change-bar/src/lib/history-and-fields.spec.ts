@@ -22,7 +22,6 @@ import { FormChangeBar, unsavedChangesGuard } from './form-change-bar';
         [fieldLabels]="{ price: 'Price', visible: 'Visible' }"
         [formatValue]="format"
         [historyShortcuts]="true"
-        [statusDuration]="0"
       />
     </form>
   `,
@@ -164,6 +163,32 @@ describe('FormChangeBar history and field changes', () => {
     await fixture.whenStable();
     expect(host.bar().canUndo()).toBe(false);
     expect(host.bar().hasChanges()).toBe(false);
+  });
+
+  it('keeps the status without a time limit until it is closed', async () => {
+    await edit('price', '28');
+    host.bar().discardChanges();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 50));
+    const bar = el.querySelector<HTMLElement>('fcb-form-change-bar')!;
+    expect(bar.dataset['state']).toBe('open');
+    expect(el.querySelector('[role="status"]')?.textContent?.trim()).toBe(
+      'Discarded. Changed your mind? Just undo.',
+    );
+
+    const close = el.querySelector<HTMLButtonElement>('.fcb-bar__close')!;
+    expect(close.getAttribute('aria-label')).toBe('Close message');
+    close.click();
+    await fixture.whenStable();
+    expect(bar.dataset['state']).toBe('closed');
+  });
+
+  it('reads before and after with words for screen readers', async () => {
+    await edit('price', '28');
+    el.querySelector<HTMLButtonElement>('.fcb-bar__toggle')!.click();
+    await fixture.whenStable();
+    const diff = el.querySelector('.fcb-bar__item-diff')!.textContent!.replace(/\s+/g, ' ').trim();
+    expect(diff).toBe('from 24 € → to 28 €');
   });
 
   it('lets the guard pass without changes', async () => {

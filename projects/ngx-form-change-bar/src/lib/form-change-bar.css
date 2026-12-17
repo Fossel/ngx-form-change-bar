@@ -29,6 +29,7 @@
  * --fcb-button-height      Minimum button height           (44px)
  * --fcb-focus-ring         Focus ring                      (3px solid var(--fcb-accent))
  * --fcb-list-max-height    Maximum height of the list      (45vh)
+ * --fcb-before-color       Struck-through previous value   (inherit)
  * --fcb-duration           Show/hide transition duration   (250ms)
  *
  * Leave dialog:
@@ -211,7 +212,7 @@
 }
 
 :where(.fcb-form-change-bar) :is(.fcb-bar__item-before) {
-  opacity: 0.7;
+  color: var(--fcb-before-color, inherit);
 }
 
 @media (max-width: 560px) {

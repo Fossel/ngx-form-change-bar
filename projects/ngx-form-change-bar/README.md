@@ -9,7 +9,7 @@ An Angular component that appears as soon as a form has unsaved changes – with
 - **Counts real changes:** if a user types a value back to its original, it no longer counts (unlike `form.dirty`).
 - **No dependencies** besides `@angular/core`, `@angular/common` and `@angular/forms` (not even the router).
 - **Styleable** via CSS custom properties and stable class names; **configurable** via inputs, `provideFormChangeBar()` and your own `ng-template`s.
-- **Accessible:** labelled region, announcements via `role="status"`, `aria-expanded` on the change list, reset buttons named after their field, `aria-disabled` while saving, focus is returned after buttons disappear, native `<dialog>`, `prefers-reduced-motion` and Windows high contrast mode.
+- **Built for WCAG 2.2 AAA** – see [Accessibility](#accessibility).
 
 ## Run the demo locally
 
@@ -113,7 +113,8 @@ export class ProductEditor implements HasFormChangeBar {
 | `history` | `boolean` | `true` | Undo/redo buttons; discarding becomes undoable. |
 | `historyShortcuts` | `boolean` | `false` | <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>Z</kbd>, + <kbd>Shift</kbd> + <kbd>Z</kbd> and + <kbd>Y</kbd>. Replaces the browser's text undo while there is history. |
 | `historyMergeTime` | `number` | `900` | Edits of the same field within this many ms become one undo step. |
-| `statusDuration` | `number` | `6000` | How long "Saved" / "Discarded" stays visible. `0` turns it off. |
+| `showStatus` | `boolean` | `true` | Show "Saved" / "Discarded" (with a close button) after saving or discarding. |
+| `statusDuration` | `number` | `0` | `0` keeps the status until the next edit or until it is closed (no time limit). A number auto-hides it after that many ms – note that this is not AAA conform (2.2.3). |
 | `blockSaveWhenInvalid` | `boolean` | `true` | For invalid forms: mark fields as touched, show a hint, don't emit `save`. |
 | `saving` | `boolean` | `false` | Disables the buttons and shows "Saving …". |
 | `saveShortcut` | `boolean` | `false` | <kbd>Ctrl</kbd>/<kbd>⌘</kbd> + <kbd>S</kbd> saves. |
@@ -228,14 +229,37 @@ fcb-form-change-bar.docked {
 | `--fcb-hover` / `--fcb-divider` / `--fcb-focus-ring` | `rgb(255 255 255 / .14)` / `rgb(255 255 255 / .2)` / `3px solid var(--fcb-accent)` |
 | `--fcb-indicator-color` / `--fcb-hint-color` | `var(--fcb-accent)` / `#fca5a5` |
 | `--fcb-button-radius` / `--fcb-button-height` | `calc(var(--fcb-radius) * .6)` / `44px` |
-| `--fcb-list-max-height` / `--fcb-duration` | `45vh` / `250ms` |
+| `--fcb-list-max-height` / `--fcb-duration` / `--fcb-before-color` | `45vh` / `250ms` / `inherit` |
 | `--fcb-dialog-bg` / `--fcb-dialog-color` / `--fcb-dialog-radius` / `--fcb-dialog-backdrop` | `#fff` / `#1d1a14` / `14px` / `rgb(0 0 0 / .6)` |
-| `--fcb-field-link-color` / `--fcb-field-font-size` / `--fcb-field-max-width` | `#2340d8` / `0.875rem` / `65%` |
+| `--fcb-field-link-color` / `--fcb-field-font-size` / `--fcb-field-max-width` | `#1c34b0` / `0.875rem` / `65%` |
 | `--fcb-field-changed-bg` / `--fcb-field-changed-radius` | `#fff3c9` / `10px` |
 
 Stable class names: `.fcb-form-change-bar` (host, with `data-state="open|closed"` and `data-position`), `.fcb-bar`, `.fcb-bar__list`, `.fcb-bar__item`, `.fcb-bar__row`, `.fcb-bar__toggle`, `.fcb-bar__text`, `.fcb-bar__actions`, `.fcb-button`, `.fcb-button--primary`, `.fcb-button--secondary`, `.fcb-button--ghost`, `.fcb-dialog`, `.fcb-field-change`, `.fcb-field-change__reset`, `.fcb-field--changed`.
 
 Every built-in rule has the specificity of a single class. That way element resets such as Tailwind's `button { color: inherit }` cannot break the bar, while any selector with two classes wins – e.g. `.my-bar .fcb-bar { border-radius: 0 }` – without `::ng-deep` or `!important`.
+
+## Accessibility
+
+The component and the demo are built and checked against **WCAG 2.2 level AAA** (axe-core with all `wcag2aaa`/`wcag22aa` rules, no violations in any of the demo's states and looks, plus keyboard checks in the browser). A test with real screen readers (NVDA, VoiceOver) is still recommended before relying on it in production.
+
+| Criterion | How it is met |
+| --- | --- |
+| 1.4.6 Contrast (enhanced) | All default colors have at least 7:1 (bar text 17:1, Save 10:1, field link 8.7:1 on the highlight). The previous value is struck through instead of faded. If you change the colors, keep 7:1. |
+| 1.4.11 Non-text contrast | Focus rings and borders of controls at least 3:1. |
+| 1.4.1 Use of color | Changed fields are not only highlighted, they also show the "Back to …" button with text. |
+| 1.3.1 Info and relationships | Region with a name, list of changes as `<ul>`, `aria-expanded`/`aria-controls` on the count, native `<dialog>` with `aria-labelledby`/`aria-describedby`. Screen readers hear "Price: from 24 € to 28 €" and "Price: Back to 24 €". |
+| 2.1.1 Keyboard | Everything works with the keyboard; shortcuts are optional extras. |
+| 2.2.3 No timing | The "Saved" / "Discarded" status stays until the next edit or until it is closed (default `statusDuration: 0`). |
+| 2.4.7 / 2.4.13 Focus visible / appearance | 3px focus ring with offset on every control. |
+| 2.4.11 / 2.4.12 Focus not obscured | While a fixed bar is open, its height is set as `scroll-padding` on the document and reserved below the form, and a focused element that would end up under the bar is scrolled into view. |
+| 2.4.3 Focus order | When buttons disappear (save, discard, reset field, close), focus moves to the form or the field instead of getting lost. |
+| 2.5.3 Label in name | Accessible names start with the field name and contain the visible text. |
+| 2.5.5 Target size (enhanced) | All buttons at least 44×44 px (the field link has an enlarged hit area). |
+| 3.3.1 / 3.3.3 / 3.3.6 Errors | Saving an invalid form is blocked, fields are marked as touched and a hint is announced. Discarding can be undone, leaving asks first. |
+| 4.1.3 Status messages | Count, hints and status are announced via `role="status"`. |
+| 2.3.3 Animation from interactions | Animations are turned off with `prefers-reduced-motion`. |
+
+Your part: give every field a visible label, show error messages next to fields (see the demo), connect `<fcb-field-change id="…">` with `aria-describedby` on the input, and keep 7:1 contrast when you restyle.
 
 ## Development
 

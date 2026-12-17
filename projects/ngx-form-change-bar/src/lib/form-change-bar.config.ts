@@ -22,6 +22,11 @@ export interface FormChangeBarLabels {
   discardedNoUndo: string;
   undo: string;
   redo: string;
+  /** Accessible name of the button that closes the status. */
+  closeStatus: string;
+  /** Change list: words read by screen readers around before/after ("from 24 € to 28 €"). */
+  changedFrom: string;
+  changedTo: string;
   /** Change list: text of the per-row reset button. */
   resetItem: string;
   /** Field change: text of the reset button showing the previous value. */
@@ -64,7 +69,12 @@ export interface FormChangeBarConfig {
   historyShortcuts: boolean;
   /** Edits of the same field within this time (ms) are merged into one history step. */
   historyMergeTime: number;
-  /** How long "Saved" / "Discarded" stays visible (ms). `0` disables the status. */
+  /** Show "Saved" / "Discarded" after saving or discarding. */
+  showStatus: boolean;
+  /**
+   * Auto-hide the status after this many ms. `0` (default) keeps it until the next
+   * edit or until the user closes it – no time limit (WCAG 2.2.3).
+   */
   statusDuration: number;
   /** When saving an invalid form: mark all fields as touched and do not emit `save`. */
   blockSaveWhenInvalid: boolean;
@@ -91,6 +101,9 @@ export const DEFAULT_FORM_CHANGE_BAR_LABELS: FormChangeBarLabels = {
   discardedNoUndo: 'Changes discarded',
   undo: 'Undo',
   redo: 'Redo',
+  closeStatus: 'Close message',
+  changedFrom: 'from',
+  changedTo: 'to',
   resetItem: 'Revert',
   resetTo: (previous) => `Back to ${previous}`,
   resetField: 'Reset',
@@ -136,7 +149,8 @@ export const DEFAULT_FORM_CHANGE_BAR_CONFIG: FormChangeBarConfig = {
   history: true,
   historyShortcuts: false,
   historyMergeTime: 900,
-  statusDuration: 6000,
+  showStatus: true,
+  statusDuration: 0,
   blockSaveWhenInvalid: true,
   saveShortcut: false,
   warnOnLeave: false,

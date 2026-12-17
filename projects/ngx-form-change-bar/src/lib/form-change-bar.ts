@@ -94,6 +94,8 @@ let nextId = 0;
     '[attr.data-state]': 'visible() ? "open" : "closed"',
     '(document:keydown)': 'onKeydown($event)',
     '(window:beforeunload)': 'onBeforeUnload($event)',
+    '(document:focusin)': 'onFocusIn($event)',
+    '[style.min-height.px]': 'reservedSpace() || null',
   },
 })
 export class FormChangeBar {
@@ -123,6 +125,7 @@ export class FormChangeBar {
   readonly history = input(this.config.history, { transform: booleanAttribute });
   readonly historyShortcuts = input(this.config.historyShortcuts, { transform: booleanAttribute });
   readonly historyMergeTime = input(this.config.historyMergeTime, { transform: numberAttribute });
+  readonly showStatus = input(this.config.showStatus, { transform: booleanAttribute });
   readonly statusDuration = input(this.config.statusDuration, { transform: numberAttribute });
   readonly blockSaveWhenInvalid = input(this.config.blockSaveWhenInvalid, {
     transform: booleanAttribute,
@@ -148,10 +151,14 @@ export class FormChangeBar {
   protected readonly messageTpl = contentChild(FormChangeBarMessage);
   protected readonly actionsTpl = contentChild(FormChangeBarActions);
   private readonly dialog = viewChild<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly barElement = viewChild<ElementRef<HTMLElement>>('barElement');
+  /** Space covered by a fixed bar at the bottom – reserved so the end of the form can scroll free. */
+  protected readonly reservedSpace = signal(0);
 
   protected readonly ids = {
     list: `fcb-list-${nextId}`,
-    dialogTitle: `fcb-dialog-title-${nextId++}`,
+    dialogTitle: `fcb-dialog-title-${nextId}`,
+    dialogText: `fcb-dialog-text-${nextId++}`,
   };
 
   private readonly baseline = signal<unknown>(null);
@@ -160,7 +167,7 @@ export class FormChangeBar {
   protected readonly invalid = signal(false);
   protected readonly showInvalidHint = signal(false);
   protected readonly expanded = signal(false);
-  /** Short status such as "Saved" – keeps the bar visible for `statusDuration`. */
+  /** Short status such as "Saved" – keeps the bar visible until closed or the next edit. */
   protected readonly status = signal<string | null>(null);
   private statusTimer?: ReturnType<typeof setTimeout>;
 
@@ -266,6 +273,43 @@ export class FormChangeBar {
       wasSaving = saving;
     });
 
+    // A fixed bar must never hide the focused element (WCAG 2.4.11/2.4.12):
+    // reserve its height as scroll padding while it is open.
+    effect((onCleanup) => {
+      const el = this.barElement()?.nativeElement;
+      const position = this.position();
+      if (
+        !el ||
+        !this.visible() ||
+        (position !== 'bottom' && position !== 'top') ||
+        typeof ResizeObserver === 'undefined'
+      ) {
+        return;
+      }
+      const doc = el.ownerDocument;
+      const root = doc.documentElement;
+      const prop = position === 'bottom' ? 'scrollPaddingBottom' : 'scrollPaddingTop';
+      const previous = root.style[prop];
+      const update = () => {
+        const rect = el.getBoundingClientRect();
+        const view = doc.defaultView?.innerHeight ?? 0;
+        const covered = rect.height
+          ? Math.ceil(position === 'bottom' ? view - rect.top : rect.bottom)
+          : 0;
+        root.style[prop] = covered > 0 ? `${covered + 8}px` : previous;
+        this.reservedSpace.set(position === 'bottom' ? Math.max(0, covered) : 0);
+      };
+      const observer = new ResizeObserver(update);
+      observer.observe(el);
+      doc.defaultView?.addEventListener('resize', update);
+      onCleanup(() => {
+        observer.disconnect();
+        doc.defaultView?.removeEventListener('resize', update);
+        root.style[prop] = previous;
+        this.reservedSpace.set(0);
+      });
+    });
+
     inject(DestroyRef).onDestroy(() => clearTimeout(this.statusTimer));
   }
 
@@ -346,7 +390,7 @@ export class FormChangeBar {
       this.sync(form);
     }
     this.expanded.set(false);
-    this.showStatus(this.text().saved);
+    this.setStatus(this.text().saved);
     this.resolveLeave(true);
     if (hadFocus) {
       this.restoreFocus();
@@ -416,7 +460,7 @@ export class FormChangeBar {
     this.showInvalidHint.set(false);
     this.expanded.set(false);
     if (discarded || !form) {
-      this.showStatus(this.history() && form ? this.text().discarded : this.text().discardedNoUndo);
+      this.setStatus(this.history() && form ? this.text().discarded : this.text().discardedNoUndo);
     }
     if (hadFocus && !this.hasChanges()) {
       this.restoreFocus();
@@ -526,6 +570,26 @@ export class FormChangeBar {
     }
   }
 
+  /** Scrolls a newly focused element out from under a fixed bar. */
+  protected onFocusIn(event: FocusEvent): void {
+    const target = event.target;
+    const bar = this.barElement()?.nativeElement;
+    if (
+      !(target instanceof HTMLElement) ||
+      !bar ||
+      !this.visible() ||
+      bar.contains(target) ||
+      (this.position() !== 'bottom' && this.position() !== 'top')
+    ) {
+      return;
+    }
+    const a = target.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    if (a.bottom > b.top && a.top < b.bottom && b.height > 0) {
+      target.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
   protected onBeforeUnload(event: BeforeUnloadEvent): void {
     if (this.warnOnLeave() && this.hasChanges()) {
       event.preventDefault();
@@ -614,14 +678,25 @@ export class FormChangeBar {
     }
   }
 
-  private showStatus(text: string): void {
+  private setStatus(text: string): void {
     clearTimeout(this.statusTimer);
-    if (this.statusDuration() <= 0) {
+    if (!this.showStatus()) {
       this.status.set(null);
       return;
     }
     this.status.set(text);
-    this.statusTimer = setTimeout(() => this.status.set(null), this.statusDuration());
+    if (this.statusDuration() > 0) {
+      this.statusTimer = setTimeout(() => this.status.set(null), this.statusDuration());
+    }
+  }
+
+  /** Closes the "Saved" / "Discarded" message. */
+  dismissStatus(): void {
+    const hadFocus = this.containsFocus();
+    this.clearStatus();
+    if (hadFocus && !this.visible()) {
+      this.restoreFocus();
+    }
   }
 
   private clearStatus(): void {

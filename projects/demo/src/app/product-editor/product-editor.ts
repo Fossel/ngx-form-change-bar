@@ -36,8 +36,11 @@ export class ProductEditor implements HasFormChangeBar {
 
   protected readonly form = new FormGroup({
     name: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    price: new FormControl('', { nonNullable: true, validators: Validators.required }),
-    stock: new FormControl('', { nonNullable: true }),
+    price: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/^\d+([.,]\d{1,2})?$/)],
+    }),
+    stock: new FormControl('', { nonNullable: true, validators: Validators.pattern(/^\d*$/) }),
     glaze: new FormControl('', { nonNullable: true }),
     shipping: new FormControl('', { nonNullable: true }),
     description: new FormControl('', { nonNullable: true }),
@@ -98,6 +101,12 @@ export class ProductEditor implements HasFormChangeBar {
       this.form.controls.price.setValue('28');
       this.form.controls.glaze.setValue('Tomato');
     });
+  }
+
+  /** Show an error only after the user touched the field (or tried to save). */
+  protected hasError(name: keyof typeof this.form.controls): boolean {
+    const control = this.form.controls[name];
+    return control.invalid && control.touched;
   }
 
   protected async onSave(event: FormChangeBarSaveEvent): Promise<void> {

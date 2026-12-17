@@ -3,15 +3,22 @@
   {{ announcement() }}
 </div>
 
-<section class="fcb-bar" [attr.aria-label]="text().regionLabel" [attr.aria-busy]="saving() || null">
+<section
+  #barElement
+  class="fcb-bar"
+  [attr.aria-label]="text().regionLabel"
+  [attr.aria-busy]="saving() || null"
+>
   @if (showChangeList() && expanded() && hasChanges()) {
     <ul class="fcb-bar__list" [id]="ids.list">
       @for (change of changeList(); track change.path) {
         <li class="fcb-bar__item">
           <span class="fcb-bar__item-label">{{ change.label }}</span>
           <span class="fcb-bar__item-diff">
+            <span class="fcb-sr-only">{{ text().changedFrom }} </span>
             <s class="fcb-bar__item-before">{{ format(change.before, change.path) }}</s>
             <span aria-hidden="true"> → </span>
+            <span class="fcb-sr-only"> {{ text().changedTo }} </span>
             <span class="fcb-bar__item-after">{{ format(change.after, change.path) }}</span>
           </span>
           <button
@@ -47,6 +54,17 @@
         <span class="fcb-bar__text">{{ message() }}</span>
       } @else {
         <span class="fcb-bar__text fcb-bar__status">{{ status() }}</span>
+        <button
+          type="button"
+          class="fcb-button fcb-button--ghost fcb-button--icon fcb-bar__close"
+          [attr.aria-label]="text().closeStatus"
+          [attr.title]="text().closeStatus"
+          (click)="dismissStatus()"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
       }
       @if (showInvalidHint()) {
         <span class="fcb-bar__hint">{{ text().invalid }}</span>
@@ -122,10 +140,11 @@
   #dialog
   class="fcb-dialog"
   [attr.aria-labelledby]="ids.dialogTitle"
+  [attr.aria-describedby]="ids.dialogText"
   (cancel)="onDialogCancel()"
 >
   <h2 class="fcb-dialog__title" [id]="ids.dialogTitle">{{ text().leaveTitle }}</h2>
-  <p class="fcb-dialog__text">{{ text().leaveText }}</p>
+  <p class="fcb-dialog__text" [id]="ids.dialogText">{{ text().leaveText }}</p>
   <ul class="fcb-dialog__list">
     @for (change of changeList(); track change.path) {
       <li>{{ change.label }}: {{ format(change.after, change.path) }}</li>
