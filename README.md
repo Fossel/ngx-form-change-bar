@@ -21,15 +21,17 @@ npm start
 
 Then open <http://localhost:4200>. The demo (`projects/demo`) edits a product: change a few fields, open the change list, try undo/redo, then switch to "Orders" to see the leave dialog.
 
-## Use it in your own project
-
-**Option A – copy (recommended, zero dependencies):** copy the folder `projects/ngx-form-change-bar/src/lib` into your project (e.g. to `src/app/shared/form-change-bar`). The `*.spec.ts` files are optional.
-
-**Option B – build it as a library:**
+## Install
 
 ```bash
-npm run build   # creates dist/ngx-form-change-bar
+ng add ngx-form-change-bar
 ```
+
+`ng add` installs the package and adds `provideFormChangeBar()` to your `app.config.ts` (it asks whether to warn before closing the tab and whether to enable keyboard shortcuts). Then import the components in your form, see [Usage](#usage).
+
+Prefer plain npm? `npm install ngx-form-change-bar` works too – `provideFormChangeBar()` is optional, the defaults work without it.
+
+**Zero dependencies:** besides Angular itself (`@angular/core`, `@angular/common`, `@angular/forms` ≥ 22.3) the package has none. You can also copy the folder `projects/ngx-form-change-bar/src/lib` into your project instead (the `*.spec.ts` files are optional).
 
 ## Usage
 
@@ -291,6 +293,13 @@ Your part: give every field a visible label, show error messages next to fields 
 npm test    # tests for the component and the demo (Vitest)
 npm run build
 ```
+
+### Releasing
+
+1. Set `version` in `projects/ngx-form-change-bar/package.json` and commit.
+2. `git tag v0.1.0 && git push --follow-tags` – the _Release_ workflow tests, builds and publishes to npm (needs the repository secret `NPM_TOKEN`).
+
+Or by hand: `npm login`, then `npm run release` (tests, builds library and `ng add` schematic, publishes `dist/ngx-form-change-bar`).
 
 ## License
 

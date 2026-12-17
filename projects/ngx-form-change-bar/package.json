@@ -1,6 +1,6 @@
 {
   "name": "ngx-form-change-bar",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "peerDependencies": {
     "@angular/common": "^22.3.0",
     "@angular/core": "^22.3.0",
@@ -10,16 +10,31 @@
   "exports": {
     ".": "./src/public-api.ts"
   },
-  "description": "Angular bar for unsaved form changes – configurable, styleable, no dependencies.",
+  "description": "Angular bar for unsaved form changes: per-field reset, change list, undo/redo, leave dialog. Signal Forms and Reactive Forms, WCAG 2.2 AAA, no dependencies.",
   "license": "MIT",
   "keywords": [
     "angular",
     "forms",
+    "signal-forms",
+    "reactive-forms",
     "unsaved-changes",
-    "save-bar"
+    "dirty-check",
+    "undo",
+    "save-bar",
+    "accessibility",
+    "a11y"
   ],
   "repository": {
     "type": "git",
     "url": "https://github.com/Fossel/ngx-form-change-bar.git"
+  },
+  "homepage": "https://github.com/Fossel/ngx-form-change-bar#readme",
+  "bugs": {
+    "url": "https://github.com/Fossel/ngx-form-change-bar/issues"
+  },
+  "author": "Mirco Steinau",
+  "schematics": "./schematics/collection.json",
+  "ng-add": {
+    "save": "dependencies"
   }
 }

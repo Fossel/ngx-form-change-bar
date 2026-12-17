@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "ngx-form-change-bar-ng-add",
+  "title": "ngx-form-change-bar ng-add",
+  "type": "object",
+  "properties": {
+    "project": {
+      "type": "string",
+      "description": "The application to add the form change bar to.",
+      "$default": { "$source": "projectName" }
+    },
+    "warnOnLeave": {
+      "type": "boolean",
+      "default": true,
+      "description": "Warn before closing the tab with unsaved changes.",
+      "x-prompt": "Warn users before they close the tab with unsaved changes?"
+    },
+    "shortcuts": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable Ctrl/Cmd + S (save) and Ctrl/Cmd + Z (undo) shortcuts.",
+      "x-prompt": "Enable keyboard shortcuts (Ctrl/Cmd + S to save, Ctrl/Cmd + Z to undo)?"
+    }
+  },
+  "required": []
+}

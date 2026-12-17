@@ -4,9 +4,12 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve demo",
-    "build": "ng build ngx-form-change-bar && ng build demo",
+    "build": "npm run build:lib && ng build demo",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test ngx-form-change-bar --watch=false && ng test demo --watch=false"
+    "test": "ng test ngx-form-change-bar --watch=false && ng test demo --watch=false",
+    "build:lib": "ng build ngx-form-change-bar && npm run build:schematics",
+    "build:schematics": "tsc -p projects/ngx-form-change-bar/tsconfig.schematics.json && node -e \"require('fs').writeFileSync('dist/ngx-form-change-bar/schematics/package.json', JSON.stringify({type:'commonjs'}))\"",
+    "release": "npm test && npm run build:lib && npm publish ./dist/ngx-form-change-bar --access public"
   },
   "private": true,
   "packageManager": "npm@11.19.1",
